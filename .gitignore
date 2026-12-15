@@ -1,0 +1,27 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Build output
+dist
+dist-ssr
+*.local
+coverage
+
+# Tauri / Rust
+src-tauri/target
+src-tauri/gen
+src-tauri/.tauri
+src-tauri/gen/android/keystore.properties
+src-tauri/gen/android/app/keystore.jks
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea
+.vscode/*
+!.vscode/extensions.json
+*.log
+npm-debug.log*
+.env
+.env.*

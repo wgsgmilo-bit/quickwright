@@ -1,0 +1,51 @@
+{
+  "name": "quickwright",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Quickwright — a free, open-source 2D rig-based animation studio. Created by Milo (WGSGSBit).",
+  "author": "Milo (WGSGSBit) — https://github.com/wgsgmilo-bit",
+  "license": "MIT",
+  "homepage": "https://github.com/wgsgmilo-bit/animatio#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wgsgmilo-bit/animatio.git"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
+    "android:init": "tauri android init --ci && node scripts/patch-android.mjs",
+    "android:build": "npm run android:init && tauri android build --apk"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "fflate": "^0.8.4",
+    "gifenc": "^1.0.3",
+    "mp4-muxer": "^5.2.2",
+    "pixi.js": "8.6.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "webm-muxer": "^5.1.4",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.3",
+    "vitest": "^4.0.15"
+  }
+}
