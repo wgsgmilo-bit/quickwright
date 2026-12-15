@@ -10,6 +10,20 @@ Created by **Milo (WGSGSBit)** · [@wgsgmilo-bit](https://github.com/wgsgmilo-bi
 
 ![Quickwright animation demo](docs/shots/anim-demo.gif)
 
+## Download
+
+Get the latest version from the [Releases page](https://github.com/wgsgmilo-bit/animatio/releases/latest).
+
+| Platform | Downloads |
+| --- | --- |
+| **Windows** | [Installer (.exe)](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/Quickwright_1.0.0_x64-setup.exe) · [MSI (.msi)](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/Quickwright_1.0.0_x64_en-US.msi) |
+| **Linux** | [AppImage](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/Quickwright_1.0.0_amd64.AppImage) · [Debian (.deb)](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/Quickwright_1.0.0_amd64.deb) |
+| **Android** | [APK](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/quickwright-android.apk) (debug build) |
+
+On Windows and Linux, download the file for your system and open it. On Android, allow installation from this source when your device asks.
+
+Want to build from source? See [Quick start](#quick-start-web), [Desktop builds](#desktop-builds-windows--linux) and [Android build](#android-build).
+
 ## Why Quickwright?
 
 Most 2D animation tools are either frame-by-frame only or locked behind a subscription. Quickwright is rig-first: you build a reusable skeleton once, swap artwork and bodies, and animate with a timeline that feels like a small studio DAW. It runs on Windows, Linux and Android from one TypeScript + Tauri codebase.
