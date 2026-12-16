@@ -18,9 +18,9 @@ Get the latest version from the [Releases page](https://github.com/wgsgmilo-bit/
 | --- | --- |
 | **Windows** | [Installer (.exe)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_x64-setup.exe) · [MSI (.msi)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_x64_en-US.msi) |
 | **Linux** | [AppImage](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_amd64.AppImage) · [Debian (.deb)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_amd64.deb) |
-| **Android** | [APK](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/quickwright-android.apk) (debug build) |
+| **Android** | [APK — arm64](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright-1.0.0-arm64-v8a.apk) (most phones) · [APK — armv7](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright-1.0.0-armeabi-v7a.apk) (older 32-bit phones) |
 
-On Windows and Linux, download the file for your system and open it. On Android, allow installation from this source when your device asks.
+On Windows and Linux, download the file for your system and open it. On Android, allow installation from this source when your device asks. Quickwright needs Android 7.0 or newer. Use the arm64 APK unless your phone is an older 32-bit model.
 
 Want to build from source? See [Quick start](#quick-start-web), [Desktop builds](#desktop-builds-windows--linux) and [Android build](#android-build).
 
@@ -152,7 +152,7 @@ npm run android:init     # tauri android init + microphone permission patch
 npm run android:build    # builds an APK
 ```
 
-The APK is written under `src-tauri/gen/android/app/build/outputs/apk/`. The `scripts/patch-android.mjs` step adds `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` to the generated manifest so voice recording works. The CI workflow builds a **debug-signed** APK; configure a release keystore in `src-tauri/gen/android` for a store-ready build.
+The APK is written under `src-tauri/gen/android/app/build/outputs/apk/`. The `scripts/patch-android.mjs` step adds `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` to the generated manifest so voice recording works, and adds a release signing config that reads `src-tauri/gen/android/keystore.properties` (`keyAlias`, `password`, `storeFile`). The CI workflow decodes its keystore from repository secrets and publishes signed release APKs for `arm64-v8a` and `armeabi-v7a`. For a local signed release build, create that `keystore.properties` file and run `npx tauri android build --apk --release --split-per-abi`.
 
 ## Releases and CI
 
@@ -160,7 +160,7 @@ The APK is written under `src-tauri/gen/android/app/build/outputs/apk/`. The `sc
 - `.github/workflows/release.yml` runs on tags like `v1.0.0` and builds:
   - Windows `.exe` + `.msi`
   - Linux `.AppImage` + `.deb`
-  - Android `.apk`
+  - Android `.apk` (signed release builds for arm64-v8a and armeabi-v7a)
 - All files are attached to the GitHub Release for that tag.
 
 ```bash

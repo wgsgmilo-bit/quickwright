@@ -82,24 +82,56 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
       - run: npm ci
       - name: Initialise Android project
         run: npm run android:init
-      - name: Build debug APK
-        run: npx tauri android build --apk --debug
-      - name: Collect APK
+      - name: Configure Android signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Missing ANDROID_KEYSTORE_BASE64 secret" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/quickwright-release.p12"
+          {
+            echo "keyAlias=$KEY_ALIAS"
+            echo "password=$KEYSTORE_PASSWORD"
+            echo "storeFile=$RUNNER_TEMP/quickwright-release.p12"
+          } > src-tauri/gen/android/keystore.properties
+      - name: Build release APKs
+        run: npx tauri android build --apk --release --split-per-abi --target aarch64 armv7
+      - name: Collect signed APKs
+        run: |
+          set -euo pipefail
           mkdir -p artifacts
-          find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -exec cp {} artifacts/quickwright-android.apk \;
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          while IFS= read -r apk; do
+            case "$apk" in
+              *arm64*) abi=arm64-v8a ;;
+              *arm*) abi=armeabi-v7a ;;
+              *) echo "Unknown ABI for $apk" >&2; exit 1 ;;
+            esac
+            cp "$apk" "artifacts/Quickwright-${VERSION}-${abi}.apk"
+          done < <(find src-tauri/gen/android/app/build/outputs/apk -path '*/release/*.apk' | sort)
+          test -f "artifacts/Quickwright-${VERSION}-arm64-v8a.apk"
+          test -f "artifacts/Quickwright-${VERSION}-armeabi-v7a.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for f in artifacts/*.apk; do
+            "$BT/apksigner" verify --print-certs "$f"
+          done
           ls -lh artifacts
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: artifacts/quickwright-android.apk
+          path: artifacts/*.apk
           if-no-files-found: error
 
   release:
