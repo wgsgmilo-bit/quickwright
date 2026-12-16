@@ -64,7 +64,7 @@ const signingConfigs = `    signingConfigs {
             val keystorePropertiesFile = rootProject.file("keystore.properties")
             if (keystorePropertiesFile.exists()) {
                 val keystoreProperties = Properties()
-                keystorePropertiesFile.inputStream().use { load(it) }
+                keystoreProperties.load(keystorePropertiesFile.inputStream())
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["password"] as String
                 storeFile = file(keystoreProperties["storeFile"] as String)
