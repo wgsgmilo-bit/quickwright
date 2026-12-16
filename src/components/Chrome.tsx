@@ -6,7 +6,7 @@ import { openProjectWithFeedback, saveProjectWithFeedback } from '../lib/project
 
 export const CREATOR_CREDIT = 'Created by Milo (WGSGSBit)';
 export const CREATOR_GITHUB = 'wgsgmilo-bit';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 export const REPO_URL = `https://github.com/${CREATOR_GITHUB}/quickwright`;
 
 const TABS: { id: TabId; label: string; icon: IconName; soon?: boolean }[] = [
@@ -193,9 +193,6 @@ export function TopBar() {
           <button type="button" className="icon-btn icon-btn--sm" title="Rig library" onClick={() => openModal('rigLibrary')}>
             <Icon name="assets" size={16} />
           </button>
-          <button type="button" className="icon-btn icon-btn--sm" title="Tutorial" onClick={() => openModal('tutorial')}>
-            <Icon name="book" size={16} />
-          </button>
           <button type="button" className="icon-btn icon-btn--sm" title="Keyboard shortcuts" onClick={() => openModal('shortcuts')}>
             <Icon name="keyboard" size={16} />
           </button>
@@ -230,7 +227,6 @@ export function TopBar() {
             <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openModal('export'); }}><Icon name="export" size={15} /> Export…</button>
             <span className="menu-pop__sep" />
             <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openModal('rigLibrary'); }}><Icon name="assets" size={15} /> Rig library</button>
-            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openModal('tutorial'); }}><Icon name="book" size={15} /> Tutorial</button>
             <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openModal('shortcuts'); }}><Icon name="keyboard" size={15} /> Keyboard shortcuts</button>
             <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openModal('about'); }}><Icon name="info" size={15} /> About Quickwright</button>
             <span className="menu-pop__sep" />

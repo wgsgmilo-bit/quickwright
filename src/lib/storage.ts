@@ -88,22 +88,6 @@ export async function saveRigLibrary(entries: RigLibraryEntry[]): Promise<boolea
   return idbSet(LIBRARY_KEY, entries);
 }
 
-export function hasSeenTutorial(): boolean {
-  try {
-    return localStorage.getItem('quickwright:tutorial-seen') === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function markTutorialSeen(): void {
-  try {
-    localStorage.setItem('quickwright:tutorial-seen', '1');
-  } catch {
-    /* ignore */
-  }
-}
-
 export function loadLayout(): Record<string, unknown> | null {
   try {
     const raw = localStorage.getItem('quickwright:layout');

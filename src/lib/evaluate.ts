@@ -42,6 +42,7 @@ import {
   matTranslate,
 } from './math';
 import { applyEasing } from './easing';
+import { partArtSize } from './templates';
 
 /* ------------------------------------------------------------------ */
 /* Track sampling                                                      */
@@ -516,8 +517,8 @@ function evaluateCharacter(
     const rigMat = ctx.parentRig.get(part.id) ?? IDENTITY;
     const containerStage = matMul(rootMatrix, rigMat);
     const image = part.imageId ? project.images[part.imageId] : undefined;
-    const w = image ? image.width : part.slotSize.w;
-    const h = image ? image.height : part.slotSize.h;
+    // Fit artwork inside the part slot so a large import never blows up the rig.
+    const { w, h } = partArtSize(part, image);
     const pivot = part.pivot ?? { x: 0.5, y: 0.5 };
     const imageMatrix = matMul(containerStage, matTranslate(-pivot.x * w, -pivot.y * h));
     const pivotStage = matApply(containerStage, 0, 0);
@@ -581,11 +582,16 @@ function evaluateCharacter(
       if (!variant || !variant.imageId) continue;
       const image = project.images[variant.imageId];
       if (!image) continue;
+      // Shrink oversized face pictures to fit the host part; normal sizes stay as they are.
+      const faceFit = Math.min(1, (host.slotSize.w * 0.9) / image.width, (host.slotSize.h * 0.9) / image.height);
+      const scale = faceScale * faceFit;
       const local = matMul(
         matTranslate(activeRig.face.offset.x, activeRig.face.offset.y),
-        matScale(faceScale, faceScale),
+        matScale(scale, scale),
       );
-      const topLeft = matMul(local, matTranslate(-image.width / 2, -image.height / 2));
+      const faceW = image.width * faceFit;
+      const faceH = image.height * faceFit;
+      const topLeft = matMul(local, matTranslate(-faceW / 2, -faceH / 2));
       const matrix = matMul(hostStage, topLeft);
       faces.push({
         slot,
@@ -594,8 +600,8 @@ function evaluateCharacter(
         imageId: variant.imageId,
         parentPartId: host.id,
         matrix,
-        width: image.width,
-        height: image.height,
+        width: faceW,
+        height: faceH,
         opacity: hostEval ? hostEval.opacity : 1,
         z: host.z + slotOrder[slot],
       });

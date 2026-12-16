@@ -3,7 +3,7 @@ import { Icon, type IconName } from './Icon';
 import { LogoMark } from './Logo';
 import { NumInput, Toggle } from './Inspectors';
 import { APP_VERSION, CREATOR_CREDIT, CREATOR_GITHUB, REPO_URL } from './Chrome';
-import { useStore, type MobileSheet, type StageViewMode, type TabId } from '../store';
+import { useStore } from '../store';
 import { ASPECT_PRESETS, aspectDimensions } from '../lib/templates';
 import {
   BODY_TYPE_INFO,
@@ -146,7 +146,6 @@ function BodyTypeCards({ value, onChange }: { value: BodyType; onChange: (v: Bod
 /* ------------------------------------------------------------------ */
 
 function NewProjectModal() {
-  const [mode, setMode] = useState<'blank' | 'demo'>('blank');
   const [name, setName] = useState('My Animation');
   const [bodyType, setBodyType] = useState<BodyType>('regular');
   const [aspect, setAspect] = useState<AspectPreset>('16:9');
@@ -159,11 +158,6 @@ function NewProjectModal() {
 
   const submit = () => {
     const st = useStore.getState();
-    if (mode === 'demo') {
-      st.loadStarterProject();
-      st.setTab('animate');
-      return;
-    }
     st.newBlankProject(name.trim() || 'My Animation', bodyType, aspect, customW, customH);
     st.updateSettings({ fps, duration });
     st.setTab('rig');
@@ -173,7 +167,7 @@ function NewProjectModal() {
   return (
     <Modal
       title="New project"
-      subtitle="Start fresh with your own character, or reload the three-character demo studio."
+      subtitle="Start fresh with your own character."
       icon="sparkles"
       size="lg"
       footer={
@@ -183,33 +177,12 @@ function NewProjectModal() {
           </button>
           <span className="tl-spacer" />
           <button type="button" className="btn btn--primary btn--md" onClick={submit}>
-            <Icon name={mode === 'demo' ? 'play' : 'plus'} size={15} />
-            {mode === 'demo' ? 'Load demo studio' : 'Create blank project'}
+            <Icon name="plus" size={15} />
+            Create blank project
           </button>
         </>
       }
     >
-      <div className="mode-pick" role="radiogroup" aria-label="Project starting point">
-        <button type="button" role="radio" aria-checked={mode === 'blank'} className={`mode-card ${mode === 'blank' ? 'is-active' : ''}`} onClick={() => setMode('blank')}>
-          <span className="mode-card__icon">
-            <Icon name="plus" size={20} />
-          </span>
-          <strong>Blank canvas</strong>
-          <p>Pick a body type, aspect ratio and FPS. A rig scaffold is built ready for your images.</p>
-          <span className="mode-card__radio">{mode === 'blank' ? <Icon name="check" size={12} /> : null}</span>
-        </button>
-        <button type="button" role="radio" aria-checked={mode === 'demo'} className={`mode-card ${mode === 'demo' ? 'is-active' : ''}`} onClick={() => setMode('demo')}>
-          <span className="mode-card__icon mode-card__icon--pink">
-            <Icon name="sparkles" size={20} />
-          </span>
-          <strong>Demo studio</strong>
-          <p>Welcome project with Pip (Regular), Noa (No Arms) and Orby (Object Show), demo beat, backgrounds and animation.</p>
-          <span className="mode-card__radio">{mode === 'demo' ? <Icon name="check" size={12} /> : null}</span>
-        </button>
-      </div>
-
-      {mode === 'blank' ? (
-        <>
           <label className="field field--wide">
             <span className="field__label">Project name</span>
             <div className="field__control">
@@ -295,33 +268,6 @@ function NewProjectModal() {
               ))}
             </div>
           </div>
-        </>
-      ) : (
-        <div className="demo-summary">
-          <div className="demo-summary__chars">
-            {[
-              { name: 'Pip', type: 'Regular', icon: 'rig' as IconName, color: '#c8ff4d' },
-              { name: 'Noa', type: 'No Arms', icon: 'skeleton' as IconName, color: '#57e6ff' },
-              { name: 'Orby', type: 'Object Show', icon: 'cube' as IconName, color: '#ff63b8' },
-            ].map((c) => (
-              <div className="demo-char" key={c.name}>
-                <span className="demo-char__icon" style={{ color: c.color }}>
-                  <Icon name={c.icon} size={20} />
-                </span>
-                <strong>{c.name}</strong>
-                <em>{c.type}</em>
-              </div>
-            ))}
-          </div>
-          <ul className="tick-list">
-            <li><Icon name="check" size={14} /> 1280 × 720, 30 fps, 6 seconds, three layered parallax backgrounds</li>
-            <li><Icon name="check" size={14} /> Animated starter tracks: part poses, IK targets, face swaps, Orby body swaps and camera moves</li>
-            <li><Icon name="check" size={14} /> A synthesized 120 BPM demo beat, beats grid and timeline markers</li>
-            <li><Icon name="check" size={14} /> Body-swap demo on Orby (Closed ↔ Open) with matching face shapes</li>
-          </ul>
-          <p className="form-hint">Loading the demo replaces the current project. Save your current work as a .qwr file first if you want to keep it.</p>
-        </div>
-      )}
     </Modal>
   );
 }
@@ -776,208 +722,6 @@ function ExportModal() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Tutorial                                                            */
-/* ------------------------------------------------------------------ */
-
-interface TourStep {
-  icon: IconName;
-  kicker: string;
-  title: string;
-  body: string;
-  bullets?: { icon: IconName; title: string; text: string }[];
-  tip?: string;
-  action?: { label: string; tab: TabId; sheet?: MobileSheet; view?: StageViewMode };
-}
-
-const TOUR_STEPS: TourStep[] = [
-  {
-    icon: 'sparkles',
-    kicker: 'Welcome',
-    title: 'Meet Quickwright',
-    body: 'Quickwright is a rig-first 2D animation studio: import a picture for each body part, rig it by hand, then animate with keyframes on a timeline. No frame-by-frame redrawing and no auto-rigging — you are in control of every joint.',
-    bullets: [
-      { icon: 'rig', title: 'Three body types', text: 'Regular, No Arms, and Object Show (no head, face inside the body). Every rig can take custom extra parts.' },
-      { icon: 'user', title: 'Three demo characters', text: 'Pip, Noa and Orby are already rigged and animated in the welcome project, so you can explore right away.' },
-      { icon: 'sparkles', title: 'Five work tabs', text: 'Animate, Rig, Audio and Backgrounds are ready to use. Draw and 2.5D are shown as Coming Soon.' },
-    ],
-    tip: 'The welcome project is yours to experiment with. Screw something up? Press Ctrl/Cmd+Z or reload the Demo studio from New Project.',
-  },
-  {
-    icon: 'assets',
-    kicker: 'Step 1',
-    title: 'Bring your own artwork',
-    body: 'Every body part uses its own image: PNG, JPG, WebP or SVG. Parts without artwork show as coloured placeholder boxes so you can build the rig first and add pictures whenever you like.',
-    bullets: [
-      { icon: 'upload', title: 'Assets panel', text: 'Import one or many images. Tap an asset to assign it to the selected part, or add it as a background layer.' },
-      { icon: 'sliders', title: 'Per-part controls', text: 'Each part has its own pivot, z-order, base scale and opacity, flip, tint and idle pose.' },
-      { icon: 'image', title: 'Everything stays local', text: 'Images are embedded in the project as data, so a .qwr file opens the same way on Windows, Linux and Android.' },
-    ],
-    tip: 'Use transparent PNGs for limbs, tails and props. Only import images and audio that you own or have permission to use.',
-  },
-  {
-    icon: 'rig',
-    kicker: 'Step 2',
-    title: 'Build the rig by hand',
-    body: 'Open the Rig tab to see the rest pose. Drag parts into position, put the cyan pivot on the joint that should bend, then set parents and limits. Nothing moves until you move it.',
-    bullets: [
-      { icon: 'touch', title: 'Drag parts & pivots', text: 'Drag a part to adjust its rest position. Select a part and drag the cyan pivot handle onto the elbow, knee, neck or shoulder.' },
-      { icon: 'bone', title: 'Hierarchy & limits', text: 'In Properties choose a parent part and optional rotation limits. Parents carry their children along.' },
-      { icon: 'rig', title: 'Two-bone IK', text: 'Select a lower limb, press Add chain, then drag the pink target in Animate to pose it.' },
-      { icon: 'split', title: 'Rig view & split view', text: 'Use the Art / Rig / Split buttons to see the skeleton alone or beside the artwork. In Animate, Rig view follows your animation live.' },
-    ],
-    action: { label: 'Open the Rig tab', tab: 'rig' },
-  },
-  {
-    icon: 'motion',
-    kicker: 'Step 3',
-    title: 'Animate with keyframes',
-    body: 'In the Animate tab, auto-keying is always on: drag any part on stage or tweak a pose value in Properties and Quickwright keys it at the playhead. The timeline holds every motion.',
-    bullets: [
-      { icon: 'move', title: 'Direct manipulation', text: 'Drag parts to translate them. Use Properties for rotation, scale, opacity and flipping, or to key IK targets.' },
-      { icon: 'keyframe', title: 'Keyframes & easing', text: 'Click a diamond to change its time and easing — linear, ease, bounce, elastic, back, hold or a custom bezier curve.' },
-      { icon: 'camera', title: 'Camera tool', text: 'Pick the Camera tool in the stage toolbar, then drag the stage to key camera movement at the playhead.' },
-      { icon: 'sparkles', title: 'Faces & bodies', text: 'Key face shapes (eyes, brows, mouth) from the Character panel. Switch bodies in Animate to add a body-swap key — try Orby Closed ↔ Open.' },
-    ],
-    tip: 'Space plays and pauses, arrow keys step one frame, and Ctrl/Cmd+C / V copy and paste selected keys at the playhead.',
-    action: { label: 'Open Animate', tab: 'animate' },
-  },
-  {
-    icon: 'waveform',
-    kicker: 'Step 4',
-    title: 'Sound that syncs',
-    body: 'The Audio tab turns the timeline into a small mixer. Import songs, SFX and voice clips or record straight from your microphone. Every clip gets a lane, a waveform, volume, fades and trim.',
-    bullets: [
-      { icon: 'mic', title: 'Record voice', text: 'Press the big microphone button. Allow permission the first time; the take is added at the playhead when you stop.' },
-      { icon: 'waveform', title: 'Live mixer', text: 'A spectrum and level meter react in real time to the master bus while you play or record.' },
-      { icon: 'magnet', title: 'Beat detection & snap', text: 'Detect BPM from a clip or build a grid manually. Toggle Snap and keyframes, clips and the playhead magnetise to beats and markers.' },
-      { icon: 'sliders', title: 'Mix on lanes', text: 'Drag clips to move them; drag their edges to trim; drag vertically to change lane. Set volume, fade in/out, mute and solo in Clip settings.' },
-    ],
-    action: { label: 'Open Audio', tab: 'audio' },
-  },
-  {
-    icon: 'export',
-    kicker: 'Step 5',
-    title: 'Worlds, export & what comes next',
-    body: 'Backgrounds supports stacked layers with fit, scale, offset and parallax, moved by camera keys. When your shot is ready, Export renders an image sequence, GIF or video with your audio mixed in.',
-    bullets: [
-      { icon: 'image', title: 'Parallax backgrounds', text: 'Add layers in the Backgrounds tab, give each one a parallax depth, and key the camera in Animate.' },
-      { icon: 'export', title: 'Export anywhere', text: 'PNG sequence (ZIP), animated GIF, WebM (VP9/VP8 + Opus) and MP4 (H.264 + AAC) where supported.' },
-      { icon: 'save', title: 'Save & autosave', text: 'Work autosaves on this device. Save writes one .qwr bundle with rigs, images, audio, tracks and settings — open it on any platform.' },
-      { icon: 'cube', title: 'Coming soon', text: 'The Draw and 2.5D tabs are on the roadmap. Rigging, audio, backgrounds and export are complete today.' },
-    ],
-    tip: 'Quickwright is free and open source under the MIT licence — created by Milo (WGSGSBit).',
-  },
-];
-
-function TutorialModal() {
-  const [step, setStep] = useState(0);
-  const total = TOUR_STEPS.length;
-  const s = TOUR_STEPS[step];
-  const finish = () => useStore.getState().completeTutorial();
-
-  const goAction = () => {
-    if (!s.action) return;
-    const st = useStore.getState();
-    st.setTab(s.action.tab);
-    if (s.action.view) st.setViewMode(s.action.view);
-    if (s.action.tab === 'rig' || s.action.tab === 'animate') st.setViewMode('art');
-    st.closeModal();
-    if (s.action.sheet) st.setMobileSheet(s.action.sheet);
-  };
-
-  return (
-    <Modal
-      title="Quickwright tutorial"
-      subtitle={`A two-minute tour · ${step + 1} of ${total}`}
-      icon={s.icon}
-      size="lg"
-      className="tutorial-modal"
-      footer={
-        <>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={finish}>
-            Skip tour
-          </button>
-          <span className="tl-spacer" />
-          <button type="button" className="btn btn--soft btn--sm" disabled={step === 0} onClick={() => setStep((v) => Math.max(0, v - 1))}>
-            <Icon name="chevronLeft" size={14} /> Back
-          </button>
-          {step < total - 1 ? (
-            <button type="button" className="btn btn--primary btn--md" onClick={() => setStep((v) => Math.min(total - 1, v + 1))}>
-              Next <Icon name="chevronRight" size={15} />
-            </button>
-          ) : (
-            <button type="button" className="btn btn--primary btn--md" onClick={finish}>
-              <Icon name="sparkles" size={15} /> Start animating
-            </button>
-          )}
-        </>
-      }
-    >
-      <div className="tour">
-        <div className="tour__progress" aria-hidden="true">
-          <span style={{ width: `${((step + 1) / total) * 100}%` }} />
-        </div>
-        <div className="tour__dots" role="tablist" aria-label="Tutorial steps">
-          {TOUR_STEPS.map((t, i) => (
-            <button
-              key={t.title}
-              type="button"
-              role="tab"
-              aria-selected={i === step}
-              aria-label={`Step ${i + 1}: ${t.title}`}
-              className={`tour__dot ${i === step ? 'is-active' : ''} ${i < step ? 'is-done' : ''}`}
-              onClick={() => setStep(i)}
-            >
-              {i < step ? <Icon name="check" size={11} /> : i + 1}
-            </button>
-          ))}
-        </div>
-
-        <div className="tour__hero">
-          <span className="tour__icon">
-            <Icon name={s.icon} size={28} />
-          </span>
-          <div>
-            <span className="tour__kicker">{s.kicker}</span>
-            <h3>{s.title}</h3>
-            <p>{s.body}</p>
-          </div>
-        </div>
-
-        {s.bullets && (
-          <div className="tour__bullets">
-            {s.bullets.map((b) => (
-              <div className="tour__bullet" key={b.title}>
-                <span className="tour__bullet-icon">
-                  <Icon name={b.icon} size={17} />
-                </span>
-                <div>
-                  <strong>{b.title}</strong>
-                  <p>{b.text}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {s.tip && (
-          <div className="callout callout--tip">
-            <Icon name="sparkles" size={14} />
-            <span>{s.tip}</span>
-          </div>
-        )}
-
-        {s.action && (
-          <button type="button" className="btn btn--glass btn--sm tour__action" onClick={goAction}>
-            <Icon name="arrowRight" size={14} /> {s.action.label} — try it now
-          </button>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* About                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -1044,9 +788,6 @@ function AboutModal() {
         <a className="btn btn--soft btn--sm" href={`https://github.com/${CREATOR_GITHUB}`} target="_blank" rel="noreferrer noopener">
           <Icon name="user" size={15} /> @{CREATOR_GITHUB}
         </a>
-        <button type="button" className="btn btn--soft btn--sm" onClick={() => useStore.getState().openModal('tutorial')}>
-          <Icon name="book" size={15} /> Open tutorial
-        </button>
         <button type="button" className="btn btn--soft btn--sm" onClick={() => useStore.getState().openModal('shortcuts')}>
           <Icon name="keyboard" size={15} /> Shortcuts
         </button>
@@ -1307,8 +1048,6 @@ export function ModalHost() {
         return <NewCharacterModal />;
       case 'export':
         return <ExportModal />;
-      case 'tutorial':
-        return <TutorialModal />;
       case 'about':
         return <AboutModal />;
       case 'rigLibrary':

@@ -1,39 +1,25 @@
 /**
- * Project, character and rig factories: the three sample characters, blank scaffolds
- * for each body type, and cloning helpers used by the rig library and body manager.
+ * Project, character and rig factories: blank scaffolds for each body type and
+ * cloning helpers used by the rig library and body manager.
  */
 import type {
   AspectPreset,
-  AudioAsset,
-  AudioClip,
-  BackgroundLayer,
-  BeatGrid,
   BodyType,
   Character,
   FaceSlot,
   FaceVariant,
   IKChain,
   ImageAsset,
-  Keyframe,
-  Marker,
-  PartPose,
   PartRest,
   PartRole,
   Project,
-  ProjectSettings,
   Rig,
   RigPart,
   RigFace,
-  TrackBase,
 } from './types';
-import { DEFAULT_PART_POSE, FACE_SLOTS, faceHostRole, hasArms } from './types';
-import { clamp, DEG, matCompose, matApply, matMul, RAD } from './math';
+import { FACE_SLOTS } from './types';
+import { clamp, matApply, matCompose, matMul } from './math';
 import { nowIso, uid } from './ids';
-import { PIP_IMAGES } from './starterArtPip';
-import { NOA_IMAGES } from './starterArtNoa';
-import { ORBY_IMAGES } from './starterArtOrby';
-import { DEMO_BACKGROUND_IMAGES } from './starterBackgrounds';
-import { computePeaksFromSamples, createDemoAudio } from './starterAudio';
 
 export const ASPECT_PRESETS: { key: AspectPreset; label: string; hint: string; width?: number; height?: number }[] = [
   { key: '16:9', label: '16:9', hint: 'YouTube · Landscape', width: 1280, height: 720 },
@@ -58,18 +44,6 @@ export function aspectFromSize(width: number, height: number): AspectPreset {
   if (Math.abs(ratio - 1) < 0.02) return '1:1';
   if (Math.abs(ratio - 4 / 5) < 0.02) return '4:5';
   return 'custom';
-}
-
-/* ------------------------------------------------------------------ */
-/* Keyframe helpers                                                    */
-/* ------------------------------------------------------------------ */
-
-export function key<T>(time: number, value: T, easing: Keyframe<T>['easing'] = 'easeInOut', extra: Partial<Keyframe<T>> = {}): Keyframe<T> {
-  return { id: uid('k'), time, value, easing, ...extra };
-}
-
-export function poseKey(time: number, rotation = 0, extra: Partial<PartPose> = {}, easing: Keyframe<PartPose>['easing'] = 'easeInOut'): Keyframe<PartPose> {
-  return key(time, { ...DEFAULT_PART_POSE, rotation, ...extra }, easing);
 }
 
 /* ------------------------------------------------------------------ */
@@ -280,743 +254,6 @@ function addHumanoidLimbs(parts: RigPart[], chains: IKChain[], torsoId: string, 
 }
 
 /* ------------------------------------------------------------------ */
-/* Sample characters                                                   */
-/* ------------------------------------------------------------------ */
-
-function pipRig(): Rig {
-  const torsoId = 'pip_part_torso';
-  const torso = makePart({
-    id: torsoId,
-    name: 'Torso',
-    role: 'torso',
-    imageId: 'pip_torso',
-    parentId: null,
-    pivot: [0.5, 0.86],
-    rest: { x: 0, y: 0 },
-    bone: [0, -110],
-    z: 20,
-    slot: [180, 205],
-  });
-  const parts: RigPart[] = [torso];
-  const chains: IKChain[] = [];
-  parts.push(
-    makePart({
-      id: 'pip_part_scarf',
-      name: 'Scarf Tail',
-      role: 'extra',
-      imageId: 'pip_scarf',
-      parentId: torsoId,
-      pivot: [0.86, 0.36],
-      rest: { x: -42, y: -128, rotation: 6 },
-      bone: [-90, 16],
-      z: 5,
-      slot: [165, 96],
-      extra: true,
-    }),
-  );
-  addHumanoidLimbs(parts, chains, torsoId, 'regular', true, 'pip_part_arm', {
-    upperArmL: 'pip_upper_arm',
-    lowerArmL: 'pip_lower_arm',
-    handL: 'pip_hand',
-    upperArmR: 'pip_upper_arm',
-    lowerArmR: 'pip_lower_arm',
-    handR: 'pip_hand',
-    upperLegL: 'pip_upper_leg',
-    lowerLegL: 'pip_lower_leg',
-    footL: 'pip_foot',
-    upperLegR: 'pip_upper_leg',
-    lowerLegR: 'pip_lower_leg',
-    footR: 'pip_foot',
-  });
-  // Rename the generated limb parts to the stable `pip_part_*` ids so sample tracks can reference them.
-  const idMap: Record<string, string> = {
-    'pip_part_arm_upperArmL': 'pip_part_upperArmL',
-    'pip_part_arm_lowerArmL': 'pip_part_lowerArmL',
-    'pip_part_arm_handL': 'pip_part_handL',
-    'pip_part_arm_upperArmR': 'pip_part_upperArmR',
-    'pip_part_arm_lowerArmR': 'pip_part_lowerArmR',
-    'pip_part_arm_handR': 'pip_part_handR',
-    'pip_part_arm_upperLegL': 'pip_part_upperLegL',
-    'pip_part_arm_lowerLegL': 'pip_part_lowerLegL',
-    'pip_part_arm_footL': 'pip_part_footL',
-    'pip_part_arm_upperLegR': 'pip_part_upperLegR',
-    'pip_part_arm_lowerLegR': 'pip_part_lowerLegR',
-    'pip_part_arm_footR': 'pip_part_footR',
-  };
-  remapPartIds(parts, chains, idMap);
-
-  parts.push(
-    makePart({
-      id: 'pip_part_head',
-      name: 'Head',
-      role: 'head',
-      imageId: 'pip_head',
-      parentId: torsoId,
-      pivot: [0.5, 0.86],
-      rest: { x: 0, y: -128 },
-      bone: [0, -120],
-      z: 40,
-      slot: [210, 205],
-    }),
-  );
-
-  // Limb placement fine-tuned for Pip's proportions.
-  for (const p of parts) {
-    if (p.id === 'pip_part_upperArmL' || p.id === 'pip_part_upperArmR') {
-      p.rest.x = p.id.endsWith('L') ? -74 : 74;
-      p.rest.y = -114;
-      p.rest.rotation = p.id.endsWith('L') ? 20 : -20;
-      p.bone = { x: 0, y: 82 };
-      p.slotSize = { w: 64, h: 116 };
-    }
-    if (p.id === 'pip_part_upperArmL') p.z = 12;
-    if (p.id === 'pip_part_upperArmR') p.z = 32;
-    if (p.id === 'pip_part_lowerArmL' || p.id === 'pip_part_lowerArmR') {
-      p.rest.y = 82;
-      p.rest.rotation = p.id.endsWith('L') ? 8 : -8;
-      p.bone = { x: 0, y: 82 };
-      p.slotSize = { w: 58, h: 112 };
-      p.z = p.id.endsWith('L') ? 13 : 33;
-    }
-    if (p.id === 'pip_part_handL' || p.id === 'pip_part_handR') {
-      p.rest.y = 80;
-      p.bone = { x: 0, y: 40 };
-      p.slotSize = { w: 66, h: 68 };
-      p.z = p.id.endsWith('L') ? 14 : 34;
-    }
-    if (p.id.startsWith('pip_part_upperLeg')) {
-      p.rest.x = p.id.endsWith('L') ? -36 : 36;
-      p.rest.y = 4;
-      p.rest.rotation = p.id.endsWith('L') ? 4 : -4;
-      p.bone = { x: 0, y: 96 };
-      p.slotSize = { w: 74, h: 130 };
-    }
-    if (p.id === 'pip_part_lowerLegL' || p.id === 'pip_part_lowerLegR') {
-      p.rest.y = 96;
-      p.rest.rotation = p.id.endsWith('L') ? -2 : 2;
-      p.bone = { x: 0, y: 90 };
-      p.slotSize = { w: 66, h: 122 };
-    }
-    if (p.id === 'pip_part_footL' || p.id === 'pip_part_footR') {
-      p.rest.y = 98;
-      p.bone = { x: 46, y: 6 };
-      p.slotSize = { w: 98, h: 62 };
-    }
-  }
-  // Recompute IK defaults after moving the parts.
-  for (const chain of chains) {
-    const u = parts.find((p) => p.id === chain.upperPartId);
-    const l = parts.find((p) => p.id === chain.lowerPartId);
-    if (u && l) chain.target = defaultIKTarget(u, l);
-  }
-
-  const variants: Record<FaceSlot, FaceVariant[]> = {
-    eyes: [
-      { id: 'pip_eyes_open_v', name: 'Open', imageId: 'pip_eyes_open' },
-      { id: 'pip_eyes_closed_v', name: 'Closed', imageId: 'pip_eyes_closed' },
-      { id: 'pip_eyes_wide_v', name: 'Wide', imageId: 'pip_eyes_wide' },
-      { id: 'pip_eyes_happy_v', name: 'Happy', imageId: 'pip_eyes_happy' },
-    ],
-    brows: [
-      { id: 'pip_brows_neutral_v', name: 'Neutral', imageId: 'pip_brows_neutral' },
-      { id: 'pip_brows_raised_v', name: 'Raised', imageId: 'pip_brows_raised' },
-      { id: 'pip_brows_serious_v', name: 'Serious', imageId: 'pip_brows_serious' },
-    ],
-    mouth: [
-      { id: 'pip_mouth_smile_v', name: 'Smile', imageId: 'pip_mouth_smile' },
-      { id: 'pip_mouth_open_v', name: 'Open', imageId: 'pip_mouth_open' },
-      { id: 'pip_mouth_oh_v', name: 'Oh', imageId: 'pip_mouth_oh' },
-      { id: 'pip_mouth_neutral_v', name: 'Neutral', imageId: 'pip_mouth_neutral' },
-    ],
-  };
-  return { id: 'pip_rig_default', name: 'Default', parts, face: faceConfig('pip_part_head', 0, -52, 1, variants), ikChains: chains };
-}
-
-function remapPartIds(parts: RigPart[], chains: IKChain[], map: Record<string, string>) {
-  const set = new Set(Object.keys(map));
-  for (const p of parts) {
-    if (p.parentId && set.has(p.parentId)) p.parentId = map[p.parentId];
-    if (set.has(p.id)) p.id = map[p.id];
-  }
-  for (const c of chains) {
-    if (set.has(c.upperPartId)) c.upperPartId = map[c.upperPartId];
-    if (set.has(c.lowerPartId)) c.lowerPartId = map[c.lowerPartId];
-  }
-}
-
-export function makePipCharacter(): Character {
-  const rig = pipRig();
-  return {
-    id: 'char_pip',
-    name: 'Pip',
-    bodyType: 'regular',
-    origin: { x: 344, y: 444 },
-    scale: 0.72,
-    bodies: [rig],
-    activeBodyId: rig.id,
-    faceState: { eyes: 'pip_eyes_open_v', brows: 'pip_brows_neutral_v', mouth: 'pip_mouth_smile_v' },
-  };
-}
-
-function noaRig(): Rig {
-  const torsoId = 'noa_part_torso';
-  const torso = makePart({
-    id: torsoId,
-    name: 'Poncho',
-    role: 'torso',
-    imageId: 'noa_torso',
-    parentId: null,
-    pivot: [0.5, 0.8],
-    rest: { x: 0, y: 0 },
-    bone: [0, -100],
-    z: 20,
-    slot: [170, 156],
-  });
-  const parts: RigPart[] = [
-    torso,
-    makePart({
-      id: 'noa_part_scarf',
-      name: 'Scarf Tail',
-      role: 'extra',
-      imageId: 'noa_scarf',
-      parentId: torsoId,
-      pivot: [0.86, 0.36],
-      rest: { x: -32, y: -118, rotation: 8 },
-      bone: [-90, 16],
-      z: 5,
-      slot: [165, 96],
-      extra: true,
-    }),
-  ];
-  const chains: IKChain[] = [];
-  addHumanoidLimbs(parts, chains, torsoId, 'noArms', true, 'noa_part_limb', {
-    upperLegL: 'noa_upper_leg',
-    lowerLegL: 'noa_lower_leg',
-    footL: 'noa_foot',
-    upperLegR: 'noa_upper_leg',
-    lowerLegR: 'noa_lower_leg',
-    footR: 'noa_foot',
-  });
-  remapPartIds(parts, chains, {
-    'noa_part_limb_upperLegL': 'noa_part_upperLegL',
-    'noa_part_limb_lowerLegL': 'noa_part_lowerLegL',
-    'noa_part_limb_footL': 'noa_part_footL',
-    'noa_part_limb_upperLegR': 'noa_part_upperLegR',
-    'noa_part_limb_lowerLegR': 'noa_part_lowerLegR',
-    'noa_part_limb_footR': 'noa_part_footR',
-  });
-  for (const p of parts) {
-    if (p.id === 'noa_part_upperLegL' || p.id === 'noa_part_upperLegR') {
-      p.rest.x = p.id.endsWith('L') ? -34 : 34;
-      p.rest.y = 18;
-      p.rest.rotation = p.id.endsWith('L') ? 8 : -8;
-      p.bone = { x: 0, y: 82 };
-      p.slotSize = { w: 64, h: 116 };
-    }
-    if (p.id === 'noa_part_lowerLegL' || p.id === 'noa_part_lowerLegR') {
-      p.rest.y = 82;
-      p.rest.rotation = p.id.endsWith('L') ? 14 : -14;
-      p.bone = { x: 0, y: 74 };
-      p.slotSize = { w: 58, h: 104 };
-    }
-    if (p.id === 'noa_part_footL' || p.id === 'noa_part_footR') {
-      p.rest.y = 78;
-      p.bone = { x: 44, y: 6 };
-      p.slotSize = { w: 96, h: 62 };
-    }
-  }
-  for (const chain of chains) {
-    const u = parts.find((p) => p.id === chain.upperPartId);
-    const l = parts.find((p) => p.id === chain.lowerPartId);
-    if (u && l) chain.target = defaultIKTarget(u, l);
-  }
-  parts.push(
-    makePart({
-      id: 'noa_part_head',
-      name: 'Head',
-      role: 'head',
-      imageId: 'noa_head',
-      parentId: torsoId,
-      pivot: [0.5, 0.86],
-      rest: { x: 0, y: -112 },
-      bone: [0, -110],
-      z: 40,
-      slot: [200, 195],
-    }),
-  );
-  const variants: Record<FaceSlot, FaceVariant[]> = {
-    eyes: [
-      { id: 'noa_eyes_open_v', name: 'Open', imageId: 'noa_eyes_open' },
-      { id: 'noa_eyes_closed_v', name: 'Closed', imageId: 'noa_eyes_closed' },
-      { id: 'noa_eyes_wide_v', name: 'Wide', imageId: 'noa_eyes_wide' },
-      { id: 'noa_eyes_happy_v', name: 'Happy', imageId: 'noa_eyes_happy' },
-    ],
-    brows: [
-      { id: 'noa_brows_neutral_v', name: 'Neutral', imageId: 'noa_brows_neutral' },
-      { id: 'noa_brows_raised_v', name: 'Raised', imageId: 'noa_brows_raised' },
-      { id: 'noa_brows_serious_v', name: 'Serious', imageId: 'noa_brows_serious' },
-    ],
-    mouth: [
-      { id: 'noa_mouth_smile_v', name: 'Smile', imageId: 'noa_mouth_smile' },
-      { id: 'noa_mouth_open_v', name: 'Open', imageId: 'noa_mouth_open' },
-      { id: 'noa_mouth_oh_v', name: 'Oh', imageId: 'noa_mouth_oh' },
-      { id: 'noa_mouth_neutral_v', name: 'Neutral', imageId: 'noa_mouth_neutral' },
-    ],
-  };
-  return { id: 'noa_rig_default', name: 'Default', parts, face: faceConfig('noa_part_head', 0, -43, 1, variants), ikChains: chains };
-}
-
-export function makeNoaCharacter(): Character {
-  const rig = noaRig();
-  return {
-    id: 'char_noa',
-    name: 'Noa',
-    bodyType: 'noArms',
-    origin: { x: 648, y: 420 },
-    scale: 0.72,
-    bodies: [rig],
-    activeBodyId: rig.id,
-    faceState: { eyes: 'noa_eyes_open_v', brows: 'noa_brows_neutral_v', mouth: 'noa_mouth_smile_v' },
-  };
-}
-
-function orbyVariants(): Record<FaceSlot, FaceVariant[]> {
-  return {
-    eyes: [
-      { id: 'orby_eyes_open_v', name: 'Open', imageId: 'orby_eyes_open' },
-      { id: 'orby_eyes_closed_v', name: 'Closed', imageId: 'orby_eyes_closed' },
-      { id: 'orby_eyes_wide_v', name: 'Wide', imageId: 'orby_eyes_wide' },
-      { id: 'orby_eyes_happy_v', name: 'Happy', imageId: 'orby_eyes_happy' },
-    ],
-    brows: [
-      { id: 'orby_brows_neutral_v', name: 'Neutral', imageId: 'orby_brows_neutral' },
-      { id: 'orby_brows_raised_v', name: 'Raised', imageId: 'orby_brows_raised' },
-      { id: 'orby_brows_serious_v', name: 'Serious', imageId: 'orby_brows_serious' },
-    ],
-    mouth: [
-      { id: 'orby_mouth_smile_v', name: 'Smile', imageId: 'orby_mouth_smile' },
-      { id: 'orby_mouth_open_v', name: 'Open', imageId: 'orby_mouth_open' },
-      { id: 'orby_mouth_oh_v', name: 'Oh', imageId: 'orby_mouth_oh' },
-      { id: 'orby_mouth_neutral_v', name: 'Neutral', imageId: 'orby_mouth_neutral' },
-    ],
-  };
-}
-
-function orbyBodyRig(id: string, name: string, prefix: string, imageId: string, slotH: number, pivotY: number): Rig {
-  const bodyId = `${prefix}_part_body`;
-  const body = makePart({
-    id: bodyId,
-    name: 'Body',
-    role: 'torso',
-    imageId,
-    parentId: null,
-    pivot: [0.5, pivotY],
-    rest: { x: 0, y: 0 },
-    bone: [0, -90],
-    z: 20,
-    slot: [230, slotH],
-  });
-  const parts: RigPart[] = [body];
-  const chains: IKChain[] = [];
-  addHumanoidLimbs(parts, chains, bodyId, 'objectShow', true, `${prefix}_part_limb`, {
-    upperArmL: 'orby_upper_arm',
-    lowerArmL: 'orby_lower_arm',
-    handL: 'orby_hand',
-    upperArmR: 'orby_upper_arm',
-    lowerArmR: 'orby_lower_arm',
-    handR: 'orby_hand',
-    upperLegL: 'orby_upper_leg',
-    lowerLegL: 'orby_lower_leg',
-    footL: 'orby_foot',
-    upperLegR: 'orby_upper_leg',
-    lowerLegR: 'orby_lower_leg',
-    footR: 'orby_foot',
-  });
-  const map: Record<string, string> = {};
-  for (const side of ['L', 'R']) {
-    for (const k of ['upperArm', 'lowerArm', 'hand', 'upperLeg', 'lowerLeg', 'foot']) {
-      map[`${prefix}_part_limb_${k}${side}`] = `${prefix}_part_${k}${side}`;
-    }
-  }
-  remapPartIds(parts, chains, map);
-  for (const p of parts) {
-    if (p.role === 'upperArmL' || p.role === 'upperArmR') {
-      p.rest = { x: p.role.endsWith('L') ? -92 : 92, y: -38, rotation: p.role.endsWith('L') ? 42 : -42, scaleX: 1, scaleY: 1, opacity: 1 };
-      p.z = p.role.endsWith('L') ? 12 : 32;
-    }
-    if (p.role === 'lowerArmL' || p.role === 'lowerArmR') {
-      p.rest = { x: 0, y: 58, rotation: p.role.endsWith('L') ? 16 : -16, scaleX: 1, scaleY: 1, opacity: 1 };
-      p.z = p.role.endsWith('L') ? 13 : 33;
-    }
-    if (p.role === 'handL' || p.role === 'handR') {
-      p.rest = { x: 0, y: 54, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1 };
-      p.z = p.role.endsWith('L') ? 14 : 34;
-    }
-    if (p.role === 'upperLegL' || p.role === 'upperLegR') {
-      p.rest = { x: p.role.endsWith('L') ? -40 : 40, y: 26, rotation: p.role.endsWith('L') ? 8 : -8, scaleX: 1, scaleY: 1, opacity: 1 };
-    }
-    if (p.role === 'lowerLegL' || p.role === 'lowerLegR') {
-      p.rest = { x: 0, y: 60, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1 };
-    }
-    if (p.role === 'footL' || p.role === 'footR') {
-      p.rest = { x: 0, y: 56, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1 };
-    }
-  }
-  for (const chain of chains) {
-    const u = parts.find((p) => p.id === chain.upperPartId);
-    const l = parts.find((p) => p.id === chain.lowerPartId);
-    if (u && l) chain.target = defaultIKTarget(u, l);
-  }
-  return {
-    id,
-    name,
-    parts,
-    face: faceConfig(bodyId, 0, -18, 0.64, orbyVariants()),
-    ikChains: chains,
-  };
-}
-
-export function makeOrbyCharacter(): Character {
-  const closed = orbyBodyRig('orby_rig_closed', 'Closed', 'orby_closed', 'orby_body_closed', 195, 0.8);
-  const open = orbyBodyRig('orby_rig_open', 'Open', 'orby_open', 'orby_body_open', 236, 195 / 236);
-  return {
-    id: 'char_orby',
-    name: 'Orby',
-    bodyType: 'objectShow',
-    origin: { x: 934, y: 456 },
-    scale: 0.86,
-    bodies: [closed, open],
-    activeBodyId: closed.id,
-    faceState: { eyes: 'orby_eyes_open_v', brows: 'orby_brows_neutral_v', mouth: 'orby_mouth_smile_v' },
-  };
-}
-
-/* ------------------------------------------------------------------ */
-/* Sample timeline                                                     */
-/* ------------------------------------------------------------------ */
-
-function buildStarterTracks(): Project['tracks'] {
-  const tracks: Project['tracks'] = [];
-
-  // Pip waves with the right arm (viewer's right) between 0.5s and 4.2s.
-  tracks.push({
-    id: 'track_pip_upperArmR',
-    kind: 'part',
-    characterId: 'char_pip',
-    partId: 'pip_part_upperArmR',
-    keys: [
-      poseKey(0, 0, {}, 'easeInOut'),
-      poseKey(0.5, -128, { y: 2 }, 'easeInOut'),
-      poseKey(3.4, -128, { y: 2, x: 6 }, 'easeInOut'),
-      poseKey(4.2, 0, {}, 'easeInOut'),
-    ],
-  });
-  tracks.push({
-    id: 'track_pip_lowerArmR',
-    kind: 'part',
-    characterId: 'char_pip',
-    partId: 'pip_part_lowerArmR',
-    keys: [
-      poseKey(0, 0, {}, 'easeInOut'),
-      poseKey(0.55, -34, {}, 'easeInOut'),
-      poseKey(1.1, 16, {}, 'easeInOut'),
-      poseKey(1.65, -34, {}, 'easeInOut'),
-      poseKey(2.2, 16, {}, 'easeInOut'),
-      poseKey(2.75, -34, {}, 'easeInOut'),
-      poseKey(3.3, 10, {}, 'easeInOut'),
-      poseKey(3.8, 0, {}, 'easeInOut'),
-      poseKey(4.2, 0, {}, 'easeInOut'),
-    ],
-  });
-  tracks.push({
-    id: 'track_pip_handR',
-    kind: 'part',
-    characterId: 'char_pip',
-    partId: 'pip_part_handR',
-    keys: [
-      poseKey(0, 0, {}, 'easeInOut'),
-      poseKey(0.7, -16, {}, 'easeInOut'),
-      poseKey(1.25, 16, {}, 'easeInOut'),
-      poseKey(1.8, -16, {}, 'easeInOut'),
-      poseKey(2.35, 16, {}, 'easeInOut'),
-      poseKey(2.9, -16, {}, 'easeInOut'),
-      poseKey(3.45, 8, {}, 'easeInOut'),
-      poseKey(3.95, 0, {}, 'easeInOut'),
-    ],
-  });
-  tracks.push({
-    id: 'track_pip_head',
-    kind: 'part',
-    characterId: 'char_pip',
-    partId: 'pip_part_head',
-    keys: [
-      poseKey(0, 0, {}, 'easeInOut'),
-      poseKey(1.0, 4.5, {}, 'easeInOut'),
-      poseKey(2.0, -4.5, {}, 'easeInOut'),
-      poseKey(3.0, 4.5, {}, 'easeInOut'),
-      poseKey(4.2, 0, {}, 'easeInOut'),
-      poseKey(5.25, 5, {}, 'easeInOut'),
-      poseKey(6.0, 0, {}, 'easeInOut'),
-    ],
-  });
-  tracks.push({
-    id: 'track_pip_torso',
-    kind: 'part',
-    characterId: 'char_pip',
-    partId: 'pip_part_torso',
-    keys: [
-      poseKey(0, 0, {}, 'easeInOut'),
-      poseKey(1.0, 0, { y: -5 }, 'easeInOut'),
-      poseKey(2.0, 0, { y: 0 }, 'easeInOut'),
-      poseKey(3.0, 0, { y: -5 }, 'easeInOut'),
-      poseKey(4.0, 0, { y: 0 }, 'easeInOut'),
-    ],
-  });
-  tracks.push({
-    id: 'track_pip_scarf',
-    kind: 'part',
-    characterId: 'char_pip',
-    partId: 'pip_part_scarf',
-    keys: [
-      poseKey(0, -4, {}, 'easeInOut'),
-      poseKey(0.8, 8, {}, 'easeInOut'),
-      poseKey(1.6, -4, {}, 'easeInOut'),
-      poseKey(2.4, 8, {}, 'easeInOut'),
-      poseKey(3.2, -4, {}, 'easeInOut'),
-      poseKey(4.0, 8, {}, 'easeInOut'),
-      poseKey(4.8, -4, {}, 'easeInOut'),
-      poseKey(5.6, 6, {}, 'easeInOut'),
-      poseKey(6.0, -4, {}, 'easeInOut'),
-    ],
-  });
-  tracks.push({
-    id: 'track_pip_face_mouth',
-    kind: 'face',
-    characterId: 'char_pip',
-    slot: 'mouth',
-    keys: [
-      key(0, 'pip_mouth_smile_v', 'step'),
-      key(0.55, 'pip_mouth_open_v', 'step'),
-      key(1.45, 'pip_mouth_smile_v', 'step'),
-      key(3.7, 'pip_mouth_smile_v', 'step'),
-      key(5.2, 'pip_mouth_open_v', 'step'),
-      key(5.9, 'pip_mouth_smile_v', 'step'),
-    ],
-  });
-  tracks.push({
-    id: 'track_pip_face_eyes',
-    kind: 'face',
-    characterId: 'char_pip',
-    slot: 'eyes',
-    keys: [
-      key(0, 'pip_eyes_open_v', 'step'),
-      key(2.6, 'pip_eyes_closed_v', 'step'),
-      key(2.82, 'pip_eyes_open_v', 'step'),
-      key(5.35, 'pip_eyes_closed_v', 'step'),
-      key(5.58, 'pip_eyes_open_v', 'step'),
-    ],
-  });
-
-  // Noa floats, sways and changes expression.
-  const floatKeys: Keyframe<PartPose>[] = [];
-  for (let i = 0; i <= 12; i++) {
-    const t = i * 0.5;
-    floatKeys.push(poseKey(t, 0, { y: i % 2 === 0 ? 0 : -16, x: i % 4 === 0 ? 0 : i % 4 === 1 ? 5 : i % 4 === 2 ? 0 : -5 }, 'easeInOut'));
-  }
-  tracks.push({ id: 'track_noa_torso', kind: 'part', characterId: 'char_noa', partId: 'noa_part_torso', keys: floatKeys });
-  tracks.push({
-    id: 'track_noa_head',
-    kind: 'part',
-    characterId: 'char_noa',
-    partId: 'noa_part_head',
-    keys: [
-      poseKey(0, 0, {}, 'easeInOut'),
-      poseKey(1.5, -4, {}, 'easeInOut'),
-      poseKey(3.0, 4, {}, 'easeInOut'),
-      poseKey(4.5, -4, {}, 'easeInOut'),
-      poseKey(6.0, 0, {}, 'easeInOut'),
-    ],
-  });
-  tracks.push({
-    id: 'track_noa_scarf',
-    kind: 'part',
-    characterId: 'char_noa',
-    partId: 'noa_part_scarf',
-    keys: [
-      poseKey(0, -6, {}, 'easeInOut'),
-      poseKey(0.5, 8, {}, 'easeInOut'),
-      poseKey(1.0, -6, {}, 'easeInOut'),
-      poseKey(1.5, 8, {}, 'easeInOut'),
-      poseKey(2.0, -6, {}, 'easeInOut'),
-      poseKey(2.5, 8, {}, 'easeInOut'),
-      poseKey(3.0, -6, {}, 'easeInOut'),
-      poseKey(3.5, 8, {}, 'easeInOut'),
-      poseKey(4.0, -6, {}, 'easeInOut'),
-      poseKey(4.5, 8, {}, 'easeInOut'),
-      poseKey(5.0, -6, {}, 'easeInOut'),
-      poseKey(5.5, 8, {}, 'easeInOut'),
-      poseKey(6.0, -6, {}, 'easeInOut'),
-    ],
-  });
-  tracks.push({
-    id: 'track_noa_eyes',
-    kind: 'face',
-    characterId: 'char_noa',
-    slot: 'eyes',
-    keys: [
-      key(0, 'noa_eyes_open_v', 'step'),
-      key(2.15, 'noa_eyes_closed_v', 'step'),
-      key(2.4, 'noa_eyes_open_v', 'step'),
-      key(4.5, 'noa_eyes_happy_v', 'step'),
-      key(5.1, 'noa_eyes_open_v', 'step'),
-    ],
-  });
-  tracks.push({
-    id: 'track_noa_brows',
-    kind: 'face',
-    characterId: 'char_noa',
-    slot: 'brows',
-    keys: [
-      key(0, 'noa_brows_neutral_v', 'step'),
-      key(1.5, 'noa_brows_raised_v', 'step'),
-      key(3.2, 'noa_brows_neutral_v', 'step'),
-      key(4.5, 'noa_brows_raised_v', 'step'),
-      key(5.4, 'noa_brows_neutral_v', 'step'),
-    ],
-  });
-  tracks.push({
-    id: 'track_noa_mouth',
-    kind: 'face',
-    characterId: 'char_noa',
-    slot: 'mouth',
-    keys: [
-      key(0, 'noa_mouth_smile_v', 'step'),
-      key(1.5, 'noa_mouth_open_v', 'step'),
-      key(2.6, 'noa_mouth_smile_v', 'step'),
-      key(3.9, 'noa_mouth_oh_v', 'step'),
-      key(4.5, 'noa_mouth_open_v', 'step'),
-      key(5.25, 'noa_mouth_smile_v', 'step'),
-    ],
-  });
-
-  // Orby swaps between Closed and Open bodies and changes face shapes.
-  tracks.push({
-    id: 'track_orby_body',
-    kind: 'body',
-    characterId: 'char_orby',
-    keys: [
-      key(0, 'orby_rig_closed', 'step'),
-      key(2.0, 'orby_rig_open', 'step'),
-      key(4.6, 'orby_rig_closed', 'step'),
-    ],
-  });
-  tracks.push({
-    id: 'track_orby_eyes',
-    kind: 'face',
-    characterId: 'char_orby',
-    slot: 'eyes',
-    keys: [
-      key(0, 'orby_eyes_open_v', 'step'),
-      key(0.9, 'orby_eyes_closed_v', 'step'),
-      key(1.1, 'orby_eyes_open_v', 'step'),
-      key(2.0, 'orby_eyes_wide_v', 'step'),
-      key(2.45, 'orby_eyes_happy_v', 'step'),
-      key(3.2, 'orby_eyes_closed_v', 'step'),
-      key(3.45, 'orby_eyes_open_v', 'step'),
-      key(4.9, 'orby_eyes_closed_v', 'step'),
-      key(5.2, 'orby_eyes_open_v', 'step'),
-    ],
-  });
-  tracks.push({
-    id: 'track_orby_brows',
-    kind: 'face',
-    characterId: 'char_orby',
-    slot: 'brows',
-    keys: [
-      key(0, 'orby_brows_neutral_v', 'step'),
-      key(2.0, 'orby_brows_raised_v', 'step'),
-      key(3.7, 'orby_brows_neutral_v', 'step'),
-      key(4.5, 'orby_brows_raised_v', 'step'),
-      key(5.1, 'orby_brows_serious_v', 'step'),
-      key(5.5, 'orby_brows_neutral_v', 'step'),
-    ],
-  });
-  tracks.push({
-    id: 'track_orby_mouth',
-    kind: 'face',
-    characterId: 'char_orby',
-    slot: 'mouth',
-    keys: [
-      key(0, 'orby_mouth_smile_v', 'step'),
-      key(2.0, 'orby_mouth_open_v', 'step'),
-      key(3.1, 'orby_mouth_smile_v', 'step'),
-      key(4.5, 'orby_mouth_oh_v', 'step'),
-      key(5.15, 'orby_mouth_smile_v', 'step'),
-    ],
-  });
-
-  // Gentle camera move.
-  tracks.push({
-    id: 'track_camera',
-    kind: 'camera',
-    keys: [
-      key(0, { x: 0, y: 0, zoom: 1 }, 'easeInOut'),
-      key(1.5, { x: 0, y: 5, zoom: 1.022 }, 'easeInOut'),
-      key(3.2, { x: -12, y: 0, zoom: 1.034 }, 'easeInOut'),
-      key(4.8, { x: 8, y: 2, zoom: 1.018 }, 'easeInOut'),
-      key(6.0, { x: 0, y: 0, zoom: 1 }, 'easeInOut'),
-    ],
-  });
-
-  return tracks;
-}
-
-export function buildStarterProject(): Project {
-  const now = nowIso();
-  const pip = makePipCharacter();
-  const noa = makeNoaCharacter();
-  const orby = makeOrbyCharacter();
-  const audio = createDemoAudio();
-  const images: Record<string, ImageAsset> = {
-    ...PIP_IMAGES,
-    ...NOA_IMAGES,
-    ...ORBY_IMAGES,
-    ...DEMO_BACKGROUND_IMAGES,
-  };
-  const backgrounds: BackgroundLayer[] = [
-    { id: 'layer_sky', name: 'Aurora Night Sky', imageId: 'bg_sky', visible: true, opacity: 1, x: 0, y: 0, scale: 1, parallax: 0.12, fit: 'cover' },
-    { id: 'layer_hills', name: 'Neon Hills & Grid', imageId: 'bg_hills', visible: true, opacity: 1, x: 0, y: 0, scale: 1, parallax: 0.48, fit: 'cover' },
-    { id: 'layer_sparkles', name: 'Floating Sparkles', imageId: 'bg_sparkles', visible: true, opacity: 0.9, x: 0, y: 0, scale: 1.02, parallax: 1.15, fit: 'cover' },
-  ];
-  const markers: Marker[] = [
-    { id: 'marker_wave', time: 0.5, label: 'Wave', color: '#c8ff4d' },
-    { id: 'marker_open', time: 2.0, label: 'Open!', color: '#ff6bcb' },
-    { id: 'marker_close', time: 4.6, label: 'Close', color: '#57e6ff' },
-  ];
-  return {
-    format: 'quickwright-project',
-    version: 1,
-    app: 'Quickwright 1.0.0',
-    id: uid('proj'),
-    name: 'Welcome to Quickwright',
-    createdAt: now,
-    updatedAt: now,
-    settings: { width: 1280, height: 720, aspect: '16:9', fps: 30, duration: 6, backgroundColor: '#10142b' },
-    images,
-    characters: [pip, noa, orby],
-    activeCharacterId: pip.id,
-    tracks: buildStarterTracks(),
-    audioAssets: { [audio.asset.id]: audio.asset },
-    audioClips: [audio.clip],
-    beatGrid: audio.beatGrid,
-    beatSnap: false,
-    backgrounds,
-    markers,
-    tutorialDone: false,
-  };
-}
-
-/* ------------------------------------------------------------------ */
 /* Blank scaffolds                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -1099,7 +336,7 @@ export function createBlankProject(name: string, bodyType: BodyType, aspect: Asp
   const project: Project = {
     format: 'quickwright-project',
     version: 1,
-    app: 'Quickwright 1.0.0',
+    app: 'Quickwright 1.1.0',
     id: uid('proj'),
     name: name.trim() || 'Untitled Project',
     createdAt: now,
@@ -1115,12 +352,90 @@ export function createBlankProject(name: string, bodyType: BodyType, aspect: Asp
     beatSnap: false,
     backgrounds: [],
     markers: [],
-    tutorialDone: true,
   };
   const ch = createBlankCharacter(project, 'Character 1', bodyType);
   project.characters = [ch];
   project.activeCharacterId = ch.id;
   return project;
+}
+
+/** Display size of a part's artwork: fitted inside the part's slot box, times its art scale. */
+export function partArtSize(
+  part: Pick<RigPart, 'slotSize' | 'artScale'>,
+  image?: { width: number; height: number } | null,
+): { w: number; h: number } {
+  const slotW = Math.max(1, part.slotSize.w);
+  const slotH = Math.max(1, part.slotSize.h);
+  if (!image || image.width <= 0 || image.height <= 0) return { w: slotW, h: slotH };
+  const artScale = part.artScale && part.artScale > 0 ? part.artScale : 1;
+  const fit = Math.min(slotW / image.width, slotH / image.height) * artScale;
+  return { w: image.width * fit, h: image.height * fit };
+}
+
+/**
+ * Convert a rig to another body type while keeping artwork, extra parts and compatible tracks.
+ * Parts keep their old ids when the new body type has the same role, so keyframes stay attached.
+ */
+export function convertRigBodyType(oldRig: Rig, bodyType: BodyType): Rig {
+  const scaffold = createScaffoldRig(bodyType, oldRig.name);
+  const oldByRole = new Map<PartRole, RigPart>();
+  for (const p of oldRig.parts) {
+    if (p.role !== 'extra') oldByRole.set(p.role, p);
+  }
+  const idMap = new Map<string, string>();
+  for (const np of scaffold.parts) {
+    const op = oldByRole.get(np.role);
+    idMap.set(np.id, op ? op.id : np.id);
+  }
+  const parts: RigPart[] = scaffold.parts.map((np) => {
+    const op = oldByRole.get(np.role);
+    return {
+      ...np,
+      id: idMap.get(np.id) ?? np.id,
+      parentId: np.parentId ? idMap.get(np.parentId) ?? null : null,
+      imageId: op?.imageId ?? null,
+      tint: op?.tint ?? '',
+      flipX: op?.flipX ?? np.flipX,
+      rotationLimit: op?.rotationLimit ?? null,
+    };
+  });
+
+  // Keep custom extra parts (hats, props, ...) attached to the part they were on, or the torso.
+  const torsoId = parts.find((p) => p.role === 'torso')?.id ?? null;
+  for (const op of oldRig.parts) {
+    if (op.role !== 'extra') continue;
+    const parentRole = oldRig.parts.find((x) => x.id === op.parentId)?.role;
+    const mappedParent = parentRole ? parts.find((x) => x.role === parentRole)?.id : torsoId;
+    parts.push({ ...structuredClone(op), parentId: mappedParent ?? torsoId, extra: true });
+  }
+
+  const chains: IKChain[] = scaffold.ikChains.map((chain) => {
+    const upperPartId = idMap.get(chain.upperPartId) ?? chain.upperPartId;
+    const lowerPartId = idMap.get(chain.lowerPartId) ?? chain.lowerPartId;
+    const prev = oldRig.ikChains.find((c) => c.upperPartId === upperPartId && c.lowerPartId === lowerPartId);
+    return {
+      ...chain,
+      id: prev?.id ?? chain.id,
+      upperPartId,
+      lowerPartId,
+      enabled: prev?.enabled ?? chain.enabled,
+      target: prev ? { ...prev.target } : chain.target,
+      bend: prev?.bend ?? chain.bend,
+    };
+  });
+
+  const faceParentId = scaffold.face.parentPartId ? idMap.get(scaffold.face.parentPartId) ?? null : null;
+  return {
+    id: oldRig.id,
+    name: oldRig.name,
+    parts,
+    face: {
+      ...scaffold.face,
+      parentPartId: faceParentId,
+      variants: structuredClone(oldRig.face.variants),
+    },
+    ikChains: chains,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1221,5 +536,3 @@ export function pruneRigTracks(project: Project, characterId: string, rig: Rig):
   });
 }
 
-export { computePeaksFromSamples };
-export type { AudioAsset, AudioClip, BeatGrid, TrackBase };

@@ -16,13 +16,22 @@ Get the latest version from the [Releases page](https://github.com/wgsgmilo-bit/
 
 | Platform | Downloads |
 | --- | --- |
-| **Windows** | [Installer (.exe)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_x64-setup.exe) · [MSI (.msi)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_x64_en-US.msi) |
-| **Linux** | [AppImage](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_amd64.AppImage) · [Debian (.deb)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_amd64.deb) |
-| **Android** | [APK — arm64](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright-1.0.0-arm64-v8a.apk) (most phones) · [APK — armv7](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright-1.0.0-armeabi-v7a.apk) (older 32-bit phones) |
+| **Windows** | [Installer (.exe)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright_1.1.0_x64-setup.exe) · [MSI (.msi)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright_1.1.0_x64_en-US.msi) |
+| **Linux** | [AppImage](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright_1.1.0_amd64.AppImage) · [Debian (.deb)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright_1.1.0_amd64.deb) |
+| **Android** | [APK — arm64](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright-1.1.0-arm64-v8a.apk) (most phones) · [APK — armv7](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright-1.1.0-armeabi-v7a.apk) (older 32-bit phones) |
 
-On Windows and Linux, download the file for your system and open it. On Android, allow installation from this source when your device asks. Quickwright needs Android 7.0 or newer. Use the arm64 APK unless your phone is an older 32-bit model.
+On Windows and Linux, download the file for your system and open it. On Android, allow installation from this source when your device asks. Quickwright needs Android 7.0 or newer. Use the arm64 APK unless your phone is an older 32-bit model. Installing 1.1.0 over 1.0.0 keeps your saved projects on the device.
 
 Want to build from source? See [Quick start](#quick-start-web), [Desktop builds](#desktop-builds-windows--linux) and [Android build](#android-build).
+
+## What's new in 1.1.0
+
+- **Pictures fit their part.** Imported artwork no longer shows up huge. Use the **Artwork size** slider in Edit → Artwork to make a picture bigger or smaller, and **Fit** to reset it.
+- **Import a picture for every part.** Each layer row has an import button. In Assets, files named like a part (`head.png`, `upper arm r.png`) fill that empty part automatically.
+- **Draw arms and legs by hand.** Arm and leg parts have a **Draw limb** pad in Edit → Artwork, with brush size, colours, undo and clear. The full Draw tab and 2.5D are still roadmap previews.
+- **Change the body type of a rig.** Switch a character between Regular, No Arms and Object Show in the Character panel. Matching parts keep their artwork, keyframes and extra parts.
+- **Progress is saved.** Autosave writes sooner and saves immediately when the app goes to the background, so work survives app restarts on Android and desktop.
+- **No demo or tutorial.** New projects start blank. The pre-built demo studio and the guided tour are removed.
 
 ## Why Quickwright?
 
@@ -40,6 +49,9 @@ Most 2D animation tools are either frame-by-frame only or locked behind a subscr
 ### Characters and rigging
 
 - **Regular**, **No Arms** and **Object Show** body types, each with a ready-made rig scaffold.
+- **Change body type** at any time from the Character panel; matching parts keep their artwork and keyframes.
+- **Import a picture for every part** from the layer row, the Assets panel or Edit → Artwork. Pictures fit the part slot automatically, with an **Artwork size** slider and **Fit** reset.
+- **Draw arm and leg pictures by hand** with the brush pad in Edit → Artwork.
 - Custom **extra parts** (tails, hats, props, ears…) parented anywhere in the hierarchy.
 - **Face sets** for eyes, brows and mouths, keyed as discrete steps.
 - **Multiple named bodies per character**, with body-swap keys on the timeline.
@@ -61,8 +73,8 @@ Most 2D animation tools are either frame-by-frame only or locked behind a subscr
 - Markers, beat snapping, timeline zoom and fit-to-length.
 - Aspect presets: 16:9, 9:16, 1:1, 4:5 and custom sizes.
 - Camera pan/zoom keys with parallax background layers.
-- Starter demo project with three characters, animated tracks, a demo beat and layered backgrounds.
-- Built-in tutorial and keyboard shortcuts.
+- New projects start blank. Autosave keeps progress across app restarts and flushes when the app goes to the background.
+- Built-in keyboard shortcuts.
 
 ### Audio studio
 
@@ -98,7 +110,7 @@ Most 2D animation tools are either frame-by-frame only or locked behind a subscr
 
 - Dark neon glass UI with dockable desktop panels.
 - Touch-first mobile layout: bottom sheets, large targets, pinch zoom, two-finger pan and a collapsible timeline.
-- Splash screen, About dialog, tutorial and keyboard shortcuts.
+- Splash screen, About dialog and keyboard shortcuts.
 
 ![Mobile layout](docs/shots/mobile-animate.png)
 
@@ -157,15 +169,15 @@ The APK is written under `src-tauri/gen/android/app/build/outputs/apk/`. The `sc
 ## Releases and CI
 
 - `.github/workflows/ci.yml` runs the TypeScript build, engine tests and a `cargo check` of the Tauri crate on every push and pull request.
-- `.github/workflows/release.yml` runs on tags like `v1.0.0` and builds:
+- `.github/workflows/release.yml` runs on tags like `v1.1.0` and builds:
   - Windows `.exe` + `.msi`
   - Linux `.AppImage` + `.deb`
   - Android `.apk` (signed release builds for arm64-v8a and armeabi-v7a)
 - All files are attached to the GitHub Release for that tag.
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 ## Project file (`.qwr`)
@@ -185,7 +197,7 @@ A `.qwr` file is a single JSON document containing the project settings, charact
 
 ## Roadmap
 
-**Draw — coming soon.** Frame-by-frame cels on top of rigs: pressure-sensitive inking, smoothing, eraser, shape helpers, onion skin and a rig + draw hybrid.
+**Draw — coming soon.** Frame-by-frame cels on top of rigs: pressure-sensitive inking, smoothing, eraser, shape helpers, onion skin and a rig + draw hybrid. For now, arm and leg pictures can be drawn by hand in Edit → Artwork.
 
 **2.5D — coming soon.** Depth layers, perspective camera paths, dolly/truck/crane moves, depth of field, motion blur and 2D light/shadow.
 

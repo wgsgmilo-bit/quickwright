@@ -154,7 +154,7 @@ function guessMimeFromName(name: string): string {
   return 'application/octet-stream';
 }
 
-/** Create a data-URL image asset directly (used for starter art and programmatic layers). */
+/** Create a data-URL image asset directly (used for drawings and programmatic layers). */
 export function createSvgImageAssetFromString(id: string, name: string, width: number, height: number, svgBody: string): ImageAsset {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svgBody}</svg>`;
   const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

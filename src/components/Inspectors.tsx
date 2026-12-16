@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
+import { LimbPad } from './LimbPad';
 import { getActiveCharacter, getDisplayedRig, useStore, type KeyRef } from '../store';
 import { EASING_LABELS, EASING_ORDER, easingCurvePath } from '../lib/easing';
 import { evaluateScene, findPartTrack, sampleTrack } from '../lib/evaluate';
@@ -11,6 +12,7 @@ import {
   DEFAULT_PART_POSE,
   FACE_SLOTS,
   PART_ROLE_LABELS,
+  isLimbRole,
   type AnyTrack,
   type BezierTuple,
   type BodyType,
@@ -504,6 +506,7 @@ export function PartInspector() {
   const rig = useStore((s) => getDisplayedRig(s));
   const part = rig?.parts.find((p) => p.id === selectedPartId);
   const [busy, setBusy] = useState(false);
+  const [drawingPart, setDrawingPart] = useState<string | null>(null);
 
   if (!activeChar || !rig || !part) {
     return (
@@ -611,9 +614,44 @@ export function PartInspector() {
                 <Icon name="close" size={14} /> Remove
               </button>
             ) : null}
-            <p className="prop-section__hint">PNG, JPG, WebP or SVG. Use artwork you own or created.</p>
+            {isLimbRole(p.role) ? (
+              <button type="button" className="btn btn--soft btn--sm" onClick={() => setDrawingPart(p.id)}>
+                <Icon name="brush" size={14} /> {image ? 'Redraw limb' : 'Draw limb'}
+              </button>
+            ) : null}
+            <p className="prop-section__hint">PNG, JPG, WebP or SVG. Pictures fit the part slot; use Artwork size to make them bigger or smaller.</p>
           </div>
         </div>
+
+        {isLimbRole(p.role) && drawingPart === p.id ? (
+          <LimbPad partId={p.id} partName={p.name} slotW={p.slotSize.w} slotH={p.slotSize.h} onClose={() => setDrawingPart(null)} />
+        ) : null}
+
+        {image ? (
+          <Field label="Artwork size">
+            <div className="range-with-num">
+              <RangeField
+                value={p.artScale ?? 1}
+                min={0.1}
+                max={4}
+                step={0.01}
+                label="Artwork size"
+                format={(v) => `${Math.round(v * 100)}%`}
+                onChange={(v) =>
+                  useStore.getState().updatePart(p.id, { artScale: Math.round(v * 100) / 100 }, { label: 'Resize artwork', coalesce: `artscale:${p.id}` })
+                }
+              />
+              <button
+                type="button"
+                className="btn btn--ghost btn--xs"
+                title="Fit the picture to the part slot"
+                onClick={() => useStore.getState().updatePart(p.id, { artScale: 1 }, { label: 'Fit artwork to slot' })}
+              >
+                Fit
+              </button>
+            </div>
+          </Field>
+        ) : null}
 
         <div className="field-grid">
           <Field label="Tint">
@@ -1130,6 +1168,17 @@ export function CharacterInspector() {
     }
   };
 
+  const changeBodyType = (bt: BodyType) => {
+    if (bt === char.bodyType) return;
+    const msg =
+      bt === 'noArms'
+        ? 'Change to No Arms? Arm parts on this body are removed. Artwork and keyframes on the other parts stay.'
+        : bt === 'objectShow'
+          ? 'Change to Object Show? The head is replaced by the body as the face host, and limbs start hidden. Artwork stays on matching parts.'
+          : 'Change to Regular? Head and arm parts are added where they are missing. Artwork and keyframes on existing parts stay.';
+    if (window.confirm(msg)) useStore.getState().changeBodyType(bt);
+  };
+
   const deleteChar = () => {
     if (typeof window !== 'undefined' && !window.confirm(`Delete character "${char.name}" and all of its tracks?`)) return;
     useStore.getState().deleteCharacter(char.id);
@@ -1163,6 +1212,21 @@ export function CharacterInspector() {
           <p>{info.description}</p>
         </div>
       </div>
+
+      <PropSection title="Body type" icon="rig" hint="Change the body structure of this character. Matching parts keep their artwork and keyframes.">
+        <div className="seg seg--full" role="group" aria-label="Body type">
+          {(['regular', 'noArms', 'objectShow'] as BodyType[]).map((bt) => (
+            <button
+              key={bt}
+              type="button"
+              className={`seg__btn ${char.bodyType === bt ? 'is-active' : ''}`}
+              onClick={() => changeBodyType(bt)}
+            >
+              {BODY_TYPE_INFO[bt].name}
+            </button>
+          ))}
+        </div>
+      </PropSection>
 
       <PropSection title="Character placement" icon="move">
         <div className="field-grid">

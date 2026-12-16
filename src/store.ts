@@ -42,15 +42,16 @@ import { clamp, matApply, matCompose } from './lib/math';
 import {
   aspectDimensions,
   aspectFromSize,
-  buildStarterProject,
   cloneRigWithNewIds,
   collectRigImages,
+  convertRigBodyType,
   createBlankCharacter,
   createBlankProject,
   createScaffoldRig,
   defaultIKTarget,
   faceStateForRig,
   mergeRigIntoProject,
+  partArtSize,
   pruneCharacterTracks,
   pruneRigTracks,
 } from './lib/templates';
@@ -63,13 +64,13 @@ import {
   sampleTrack,
 } from './lib/evaluate';
 import { computeReparentRest, swapZ } from './lib/rigUtils';
-import { markTutorialSeen, saveRigLibrary } from './lib/storage';
+import { saveRigLibrary } from './lib/storage';
 
 export type TabId = 'animate' | 'rig' | 'audio' | 'backgrounds' | 'draw' | 'futures';
 export type DockPanel = 'layers' | 'assets' | 'properties';
 export type StageViewMode = 'art' | 'rig' | 'split';
 export type StageTool = 'select' | 'camera';
-export type ModalId = 'new' | 'newCharacter' | 'export' | 'tutorial' | 'about' | 'rigLibrary' | 'shortcuts' | null;
+export type ModalId = 'new' | 'newCharacter' | 'export' | 'about' | 'rigLibrary' | 'shortcuts' | null;
 export type MobileSheet = DockPanel | 'clip' | 'key' | null;
 export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'error';
 
@@ -98,7 +99,6 @@ type Snapshot = Pick<
   | 'beatSnap'
   | 'backgrounds'
   | 'markers'
-  | 'tutorialDone'
 >;
 
 export interface PartPatch {
@@ -115,6 +115,7 @@ export interface PartPatch {
   pivot?: Partial<Vec2>;
   bone?: Partial<Vec2>;
   slotSize?: { w: number; h: number };
+  artScale?: number;
   rotationLimit?: RotationLimit | null;
 }
 
@@ -169,7 +170,7 @@ export interface QuickState {
   redo: () => void;
   replaceProject: (project: Project) => void;
   newBlankProject: (name: string, bodyType: BodyType, aspect: AspectPreset, customW?: number, customH?: number) => void;
-  loadStarterProject: () => void;
+  changeBodyType: (bodyType: BodyType) => void;
   renameProject: (name: string) => void;
   updateSettings: (patch: Partial<Project['settings']>, opts?: { coalesce?: string }) => void;
 
@@ -274,9 +275,6 @@ export interface QuickState {
   removeBackgroundLayer: (id: string) => void;
   duplicateBackgroundLayer: (id: string) => void;
   moveBackgroundLayer: (id: string, dir: 1 | -1) => void;
-
-  // Tutorial
-  completeTutorial: () => void;
 }
 
 /* ------------------------------------------------------------------ */
@@ -295,7 +293,6 @@ function makeSnapshot(p: Project): Snapshot {
     beatSnap: p.beatSnap,
     backgrounds: p.backgrounds,
     markers: p.markers,
-    tutorialDone: p.tutorialDone,
   });
 }
 
@@ -439,15 +436,6 @@ const SIGNALS = [
 
 const CLIP_COLORS = ['#c8ff4d', '#57e6ff', '#ff6bcb', '#ffb347', '#a78bfa', '#4ade80'];
 
-function defaultBoneForImage(part: RigPart, w: number, h: number): Vec2 {
-  const px = part.pivot.x;
-  const py = part.pivot.y;
-  if (part.role === 'torso') return { x: 0, y: -Math.round(h * py * 0.45) };
-  if (part.role === 'head') return { x: 0, y: -Math.round(h * py * 0.55) };
-  if (part.role === 'extra') return { x: Math.round((0.5 - px) * w), y: Math.round((1 - py) * h * 0.55) };
-  return { x: 0, y: Math.round((1 - py) * h * 0.9) };
-}
-
 function clipLength(asset: AudioAsset | undefined, clip: AudioClip): number {
   const total = asset?.duration ?? 0;
   return Math.max(0.05, total - clip.trimStart - clip.trimEnd);
@@ -493,7 +481,7 @@ export const useStore = create<QuickState>()((set, get) => {
   };
 
   return {
-    project: buildStarterProject(),
+    project: createBlankProject('Untitled Project', 'regular', '16:9'),
     time: 0,
     playing: false,
     loop: false,
@@ -628,11 +616,27 @@ export const useStore = create<QuickState>()((set, get) => {
       get().showToast('New project ready — select a part and import its image in the Rig tab', 'success');
     },
 
-    loadStarterProject: () => {
-      const project = buildStarterProject();
-      get().replaceProject(project);
-      set({ selectedClipId: project.audioClips[0]?.id ?? null, selectedLayerId: project.backgrounds[project.backgrounds.length - 1]?.id ?? null });
-      get().showToast('Starter studio loaded', 'success');
+    changeBodyType: (bodyType) => {
+      const character = activeChar(get());
+      if (!character || character.bodyType === bodyType) return;
+      edit('Change body type', (d) => {
+        const ch = d.characters.find((c) => c.id === character.id);
+        if (!ch) return;
+        const oldRig = ch.bodies.find((b) => b.id === ch.activeBodyId) ?? ch.bodies[0];
+        if (!oldRig) return;
+        const rig = convertRigBodyType(oldRig, bodyType);
+        ch.bodies[ch.bodies.indexOf(oldRig)] = rig;
+        ch.bodyType = bodyType;
+        d.tracks = pruneRigTracks(d, ch.id, rig);
+        syncFaceState(ch, rig);
+      });
+      const nowChar = activeChar(get());
+      const nowRig = nowChar?.bodies.find((b) => b.id === nowChar.activeBodyId);
+      if (get().selectedPartId && nowRig && !nowRig.parts.some((p) => p.id === get().selectedPartId)) {
+        set({ selectedPartId: null, selectedChainId: null, selectedKeys: [] });
+      }
+      const label = bodyType === 'regular' ? 'Regular' : bodyType === 'noArms' ? 'No Arms' : 'Object Show';
+      get().showToast(`Body type changed to ${label}`, 'success');
     },
 
     renameProject: (name) => {
@@ -1068,15 +1072,8 @@ export const useStore = create<QuickState>()((set, get) => {
         const rig = rigOfChar(ch);
         const part = rig?.parts.find((p) => p.id === partId);
         if (!part) return;
-        const wasEmpty = !part.imageId;
         part.imageId = imageId;
-        if (imageId && wasEmpty) {
-          const img = d.images[imageId];
-          if (img) {
-            part.slotSize = { w: img.width, h: img.height };
-            part.bone = defaultBoneForImage(part, img.width, img.height);
-          }
-        }
+        part.artScale = 1;
       });
     },
 
@@ -1135,6 +1132,7 @@ export const useStore = create<QuickState>()((set, get) => {
           if (patch.flipX !== undefined) part.flipX = patch.flipX;
           if (patch.extra !== undefined) part.extra = patch.extra;
           if (patch.slotSize) part.slotSize = { ...patch.slotSize };
+          if (patch.artScale !== undefined) part.artScale = clamp(patch.artScale, 0.05, 8);
           if (patch.rest) part.rest = { ...part.rest, ...patch.rest };
           if (patch.pivot) part.pivot = { ...part.pivot, ...patch.pivot };
           if (patch.bone) part.bone = { ...part.bone, ...patch.bone };
@@ -1155,8 +1153,7 @@ export const useStore = create<QuickState>()((set, get) => {
           const part = rig?.parts.find((p) => p.id === partId);
           if (!rig || !part) return;
           const img = part.imageId ? d.images[part.imageId] : undefined;
-          const w = img?.width ?? part.slotSize.w;
-          const h = img?.height ?? part.slotSize.h;
+          const { w, h } = partArtSize(part, img);
           const p0 = part.pivot;
           const p1 = { x: clamp(pivot.x, 0, 1), y: clamp(pivot.y, 0, 1) };
           // Keep the image fixed on stage and move its pivot: shift rest by linear * (p1 - p0) * size.
@@ -1862,13 +1859,6 @@ export const useStore = create<QuickState>()((set, get) => {
       });
     },
 
-    completeTutorial: () => {
-      edit('Finish tutorial', (d) => {
-        d.tutorialDone = true;
-      }, { noHistory: true });
-      markTutorialSeen();
-      set({ modal: null });
-    },
   };
 });
 

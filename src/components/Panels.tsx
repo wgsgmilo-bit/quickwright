@@ -11,7 +11,7 @@ import {
 import { getActiveCharacter, getDisplayedRig, useStore, type DockPanel } from '../store';
 import { pickFiles } from '../lib/fileio';
 import { IMAGE_ACCEPT, createImageAssetFromFile } from '../lib/imageCache';
-import { BODY_TYPE_INFO, PART_ROLE_LABELS, type PartRole } from '../lib/types';
+import { BODY_TYPE_INFO, PART_ROLE_LABELS, type PartRole, type Rig, type RigPart } from '../lib/types';
 
 const PANEL_META: Record<DockPanel, { label: string; icon: IconName }> = {
   layers: { label: 'Layers', icon: 'layers' },
@@ -37,9 +37,19 @@ const ROLE_DOT: Record<PartRole, string> = {
   extra: '#94a3b8',
 };
 
-async function importImageFile(file: File): Promise<void> {
-  const asset = await createImageAssetFromFile(file);
-  useStore.getState().addImageOnly(asset);
+function normalizePartKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** Find an empty part whose name or role matches a file name, for example "head.png" or "upper arm r.png". */
+function findPartForFile(rig: Rig | undefined, fileName: string): RigPart | undefined {
+  if (!rig) return undefined;
+  const base = normalizePartKey(fileName.replace(/\.[^.]+$/, ''));
+  if (!base) return undefined;
+  return rig.parts.find((p) => {
+    if (p.imageId) return false;
+    return [p.name, PART_ROLE_LABELS[p.role], p.role].some((name) => normalizePartKey(name) === base);
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -236,6 +246,7 @@ function CharacterLayersPanel({ side }: { side?: 'left' | 'right' }) {
   const rig = useStore((s) => getDisplayedRig(s));
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [importingPartId, setImportingPartId] = useState<string | null>(null);
 
   const parts = useMemo(() => (rig ? [...rig.parts].sort((a, b) => b.z - a.z) : []), [rig]);
   const faceHost = rig?.face.parentPartId ?? null;
@@ -243,6 +254,21 @@ function CharacterLayersPanel({ side }: { side?: 'left' | 'right' }) {
   const commitRename = (rigId: string) => {
     if (renameDraft.trim()) useStore.getState().renameBody(rigId, renameDraft.trim());
     setRenamingId(null);
+  };
+
+  const importForPart = async (partId: string, partName: string) => {
+    setImportingPartId(partId);
+    try {
+      const files = await pickFiles(IMAGE_ACCEPT, false);
+      if (!files[0]) return;
+      const asset = await createImageAssetFromFile(files[0], partName);
+      useStore.getState().assignImageToPart(partId, asset);
+      useStore.getState().showToast(`Image set for ${partName}`, 'success');
+    } catch (err) {
+      useStore.getState().showToast(err instanceof Error ? err.message : 'Could not import that image', 'error');
+    } finally {
+      setImportingPartId(null);
+    }
   };
 
   return (
@@ -404,6 +430,19 @@ function CharacterLayersPanel({ side }: { side?: 'left' | 'right' }) {
                       </em>
                     </span>
                     <span className="layer-row__z">{p.z}</span>
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn--xs layer-row__import"
+                      title={image ? 'Replace image' : 'Import image for this part'}
+                      aria-label={image ? `Replace image for ${p.name}` : `Import image for ${p.name}`}
+                      disabled={importingPartId === p.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void importForPart(p.id, p.name);
+                      }}
+                    >
+                      <Icon name="upload" size={13} />
+                    </button>
                     <button
                       type="button"
                       className="icon-btn icon-btn--xs layer-row__eye"
@@ -586,16 +625,28 @@ export function AssetsPanel({ side }: { side?: 'left' | 'right' }) {
     }
     setBusy(true);
     let ok = 0;
+    let placed = 0;
     for (const f of list) {
       try {
-        await importImageFile(f);
+        const asset = await createImageAssetFromFile(f);
+        const st = useStore.getState();
+        st.addImageOnly(asset);
         ok += 1;
+        // A file named like a part ("head.png", "upper arm r.png") fills that empty part automatically.
+        const target = findPartForFile(getDisplayedRig(st), f.name);
+        if (target) {
+          st.assignImageToPart(target.id, null, asset.id);
+          placed += 1;
+        }
       } catch (err) {
         useStore.getState().showToast(err instanceof Error ? err.message : `Could not import ${f.name}`, 'error');
       }
     }
     setBusy(false);
-    if (ok > 0) useStore.getState().showToast(`Imported ${ok} image${ok > 1 ? 's' : ''}`, 'success');
+    if (ok > 0) {
+      const placedNote = placed > 0 ? ` · ${placed} placed on matching part${placed > 1 ? 's' : ''}` : '';
+      useStore.getState().showToast(`Imported ${ok} image${ok > 1 ? 's' : ''}${placedNote}`, 'success');
+    }
   };
 
   const importImages = async () => {

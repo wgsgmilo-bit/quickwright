@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useStore, type DockPanel, type TabId } from '../store';
 import { audioEngine } from '../lib/audioEngine';
 import { openProjectWithFeedback, saveProjectWithFeedback } from '../lib/projectActions';
@@ -87,25 +87,65 @@ export function usePlayback(): void {
 /* Autosave                                                            */
 /* ------------------------------------------------------------------ */
 
-/** Debounced autosave to IndexedDB whenever the project changes. */
+/**
+ * Debounced autosave to IndexedDB whenever the project changes.
+ * Also flushes right away when the app goes to the background or closes, so
+ * progress survives Android closing the app.
+ */
 export function useAutosave(booted: boolean): void {
   const project = useStore((s) => s.project);
-  const firstRef = useRef(true);
+  const timerRef = useRef<number | null>(null);
+  const pendingRef = useRef(false);
+  const savingRef = useRef(false);
+
+  const flush = useCallback(async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try {
+      while (pendingRef.current) {
+        pendingRef.current = false;
+        useStore.getState().setSaveStatus('saving');
+        const ok = await saveAutosave(useStore.getState().project);
+        if (ok) useStore.getState().setSaveStatus('saved', Date.now());
+        else {
+          useStore.getState().setSaveStatus('error');
+          break;
+        }
+      }
+    } finally {
+      savingRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
     if (!booted) return;
-    if (firstRef.current) {
-      firstRef.current = false;
-    }
+    pendingRef.current = true;
     useStore.getState().setSaveStatus('dirty');
-    const id = window.setTimeout(async () => {
-      useStore.getState().setSaveStatus('saving');
-      const ok = await saveAutosave(useStore.getState().project);
-      if (ok) useStore.getState().setSaveStatus('saved', Date.now());
-      else useStore.getState().setSaveStatus('error');
-    }, 750);
-    return () => window.clearTimeout(id);
-  }, [project, booted]);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      void flush();
+    }, 500);
+  }, [project, booted, flush]);
+
+  useEffect(() => {
+    if (!booted) return;
+    const saveNow = () => {
+      if (pendingRef.current) void flush();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', saveNow);
+    window.addEventListener('blur', saveNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', saveNow);
+      window.removeEventListener('blur', saveNow);
+      saveNow();
+    };
+  }, [booted, flush]);
 }
 
 /* ------------------------------------------------------------------ */

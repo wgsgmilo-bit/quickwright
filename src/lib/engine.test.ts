@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildStarterProject, createBlankProject, defaultIKTarget } from './templates';
+import { convertRigBodyType, createBlankProject, defaultIKTarget, partArtSize } from './templates';
 import { evaluateScene, sampleTrack, solveTwoBoneIK, findCameraTrack } from './evaluate';
 import { detectBeats } from './beat';
 import { serializeProject, parseProjectText } from './fileio';
-import { matCompose, matMul, matApply, RAD, DEG, IDENTITY } from './math';
+import { matCompose, matMul, matApply } from './math';
 import type { RigPart } from './types';
 import { DEFAULT_PART_POSE } from './types';
 
@@ -27,66 +27,6 @@ function basePart(over: Partial<RigPart>): RigPart {
   };
 }
 
-describe('starter project', () => {
-  it('contains one sample per body type and valid starter tracks', () => {
-    const p = buildStarterProject();
-    expect(p.characters.map((c) => c.bodyType)).toEqual(['regular', 'noArms', 'objectShow']);
-    expect(p.characters[2].bodies.map((b) => b.name)).toEqual(['Closed', 'Open']);
-    expect(p.audioClips.length).toBe(1);
-    expect(p.beatGrid?.bpm).toBe(120);
-    expect(p.tracks.length).toBeGreaterThan(10);
-    // No arms character has no arm parts at all.
-    const noa = p.characters[1];
-    expect(noa.bodies[0].parts.some((part) => part.role.includes('Arm'))).toBe(false);
-    // Object show has no head, and faces attach to the body.
-    const orby = p.characters[2];
-    for (const body of orby.bodies) {
-      expect(body.parts.some((part) => part.role === 'head')).toBe(false);
-      const host = body.parts.find((part) => part.id === body.face.parentPartId);
-      expect(host?.role).toBe('torso');
-    }
-  });
-
-  it('evaluates animation, face swaps and body swaps over time', () => {
-    const p = buildStarterProject();
-    const s0 = evaluateScene(p, 0);
-    const orby0 = s0.characters.find((c) => c.id === 'char_orby')!;
-    expect(orby0.rigName).toBe('Closed');
-    expect(orby0.faceState.eyes).toBe('orby_eyes_open_v');
-    expect(orby0.faces.length).toBe(3);
-
-    const s21 = evaluateScene(p, 2.1);
-    const orby21 = s21.characters.find((c) => c.id === 'char_orby')!;
-    expect(orby21.rigName).toBe('Open');
-    expect(orby21.faceState.eyes).toBe('orby_eyes_wide_v');
-    expect(orby21.faceState.mouth).toBe('orby_mouth_open_v');
-
-    const s25 = evaluateScene(p, 2.5);
-    expect(s25.characters.find((c) => c.id === 'char_orby')!.faceState.eyes).toBe('orby_eyes_happy_v');
-
-    // Noa floats up at 0.5s.
-    const noa05 = evaluateScene(p, 0.5).characters.find((c) => c.id === 'char_noa')!;
-    const noaTorso = noa05.parts.find((x) => x.partId === 'noa_part_torso')!;
-    expect(noaTorso.pose.y).toBeCloseTo(-16, 1);
-
-    // Pip's arm raises via keyframes.
-    const pip05 = evaluateScene(p, 0.5).characters.find((c) => c.id === 'char_pip')!;
-    expect(pip05.parts.find((x) => x.partId === 'pip_part_upperArmR')!.pose.rotation).toBeCloseTo(-128, 0);
-  });
-
-  it('round-trips through save and load', () => {
-    const p = buildStarterProject();
-    const text = serializeProject(p);
-    const loaded = parseProjectText(text);
-    expect(loaded.name).toBe(p.name);
-    expect(loaded.characters.length).toBe(3);
-    expect(loaded.tracks.length).toBe(p.tracks.length);
-    expect(loaded.images.pip_head.dataUrl).toBe(p.images.pip_head.dataUrl);
-    const cam = findCameraTrack(loaded);
-    expect(sampleTrack(cam, 3.2)).toMatchObject({ zoom: 1.034 });
-  });
-});
-
 describe('blank scaffolds', () => {
   it('creates body-type specific rigs', () => {
     const reg = createBlankProject('Reg', 'regular', '16:9');
@@ -100,6 +40,25 @@ describe('blank scaffolds', () => {
     // Optional limbs exist but start hidden on a blank object-show character.
     const hiddenLimbs = obj.characters[0].bodies[0].parts.filter((p) => p.visible === false);
     expect(hiddenLimbs.length).toBe(12);
+  });
+
+  it('round-trips through save and load', () => {
+    const p = createBlankProject('Round Trip', 'regular', '16:9');
+    p.tracks.push({
+      id: 'track_camera',
+      kind: 'camera',
+      keys: [
+        { id: 'cam1', time: 0, value: { x: 0, y: 0, zoom: 1 }, easing: 'linear' },
+        { id: 'cam2', time: 2, value: { x: 0, y: 0, zoom: 2 }, easing: 'linear' },
+      ],
+    });
+    const loaded = parseProjectText(serializeProject(p));
+    expect(loaded.name).toBe('Round Trip');
+    expect(loaded.characters.length).toBe(1);
+    expect(loaded.tracks.length).toBe(1);
+    const cam = findCameraTrack(loaded);
+    expect(sampleTrack(cam, 1)).toMatchObject({ zoom: 1.5 });
+    expect(evaluateScene(loaded, 0).characters.length).toBe(1);
   });
 });
 
@@ -132,36 +91,116 @@ describe('two-bone IK', () => {
     }
   });
 
-  it('computes sensible default targets for starter chains', () => {
-    const p = buildStarterProject();
-    const pip = p.characters[0].bodies[0];
-    const upper = pip.parts.find((x) => x.id === 'pip_part_upperArmR')!;
-    const lower = pip.parts.find((x) => x.id === 'pip_part_lowerArmR')!;
+  it('computes a default IK target at the lower-bone tip', () => {
+    const upper = basePart({
+      id: 'upper',
+      role: 'upperArmR',
+      rest: { x: 100, y: -10, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1 },
+      bone: { x: 0, y: 100 },
+    });
+    const lower = basePart({
+      id: 'lower',
+      role: 'lowerArmR',
+      parentId: 'upper',
+      rest: { x: 0, y: 100, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1 },
+      bone: { x: 0, y: 80 },
+    });
     const t = defaultIKTarget(upper, lower);
     expect(Number.isFinite(t.x)).toBe(true);
-    expect(t.x).toBeGreaterThan(100);
+    expect(t.x).toBeCloseTo(100, 1);
+    expect(t.y).toBeCloseTo(170, 1);
   });
 });
 
 describe('beat detection', () => {
-  it('finds the 120 BPM grid in the demo beat', () => {
-    const p = buildStarterProject();
-    const asset = p.audioAssets[p.audioClips[0].assetId];
-    const b64 = asset.dataUrl.split(',')[1];
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const view = new DataView(bytes.buffer);
-    const dataStart = 44;
-    const samples = new Float32Array((bytes.length - dataStart) / 2);
-    for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(dataStart + i * 2, true) / 32768;
-    const res = detectBeats([samples], asset.sampleRate, asset.duration);
+  it('finds a steady 120 BPM pulse', () => {
+    const sampleRate = 12000;
+    const duration = 6;
+    const samples = new Float32Array(sampleRate * duration);
+    for (let beat = 0; beat < duration / 0.5; beat++) {
+      const start = Math.floor(beat * 0.5 * sampleRate);
+      let phase = 0;
+      for (let i = 0; i < 0.3 * sampleRate && start + i < samples.length; i++) {
+        const t = i / sampleRate;
+        const freq = 46 + 120 * Math.exp(-t * 32);
+        phase += (2 * Math.PI * freq) / sampleRate;
+        const env = Math.exp(-t * 10.5) * (1 - Math.exp(-t * 900));
+        samples[start + i] += Math.sin(phase) * env * 0.85;
+      }
+    }
+    const res = detectBeats([samples], sampleRate, duration);
     expect(res.bpm).toBeGreaterThan(117);
     expect(res.bpm).toBeLessThan(123);
     expect(res.beats.length).toBeGreaterThanOrEqual(11);
     expect(res.beats.length).toBeLessThanOrEqual(13);
-    // Ensure this module's degree helpers are wired correctly.
-    expect(RAD * DEG).toBeCloseTo(1, 9);
-    expect(IDENTITY).toEqual([1, 0, 0, 1, 0, 0]);
+  });
+});
+
+describe('artwork sizing and body types', () => {
+  it('fits a large picture into the part slot and applies the art scale', () => {
+    const part = { slotSize: { w: 64, h: 116 } };
+    const size = partArtSize(part, { width: 2000, height: 1000 });
+    expect(size.w).toBeCloseTo(64, 3);
+    expect(size.h).toBeCloseTo(32, 3);
+    const bigger = partArtSize({ slotSize: { w: 64, h: 116 }, artScale: 2 }, { width: 2000, height: 1000 });
+    expect(bigger.w).toBeCloseTo(128, 3);
+    expect(bigger.h).toBeCloseTo(64, 3);
+    expect(partArtSize(part, undefined)).toEqual({ w: 64, h: 116 });
+  });
+
+  it('evaluates a large imported picture at slot size', () => {
+    const p = createBlankProject('Art', 'regular', '16:9');
+    const rig = p.characters[0].bodies[0];
+    const torso = rig.parts.find((x) => x.role === 'torso')!;
+    const slot = { ...torso.slotSize };
+    p.images.big = {
+      id: 'big',
+      name: 'big',
+      mime: 'image/png',
+      dataUrl: 'data:image/png;base64,',
+      width: 3000,
+      height: 2000,
+      bytes: 1,
+      createdAt: 'now',
+    };
+    torso.imageId = 'big';
+    const ev = evaluateScene(p, 0).characters[0].parts.find((x) => x.partId === torso.id)!;
+    const fit = Math.min(slot.w / 3000, slot.h / 2000);
+    expect(ev.width).toBeCloseTo(3000 * fit, 4);
+    expect(ev.height).toBeCloseTo(2000 * fit, 4);
+    expect(ev.width).toBeLessThanOrEqual(slot.w + 1e-6);
+    expect(ev.height).toBeLessThanOrEqual(slot.h + 1e-6);
+  });
+
+  it('converts a rig to another body type and keeps artwork', () => {
+    const p = createBlankProject('Convert', 'regular', '16:9');
+    const rig = p.characters[0].bodies[0];
+    const torso = rig.parts.find((x) => x.role === 'torso')!;
+    const head = rig.parts.find((x) => x.role === 'head')!;
+    torso.imageId = 'torso_img';
+    head.imageId = 'head_img';
+    rig.face.variants.eyes[0].imageId = 'eyes_img';
+    rig.parts.push({ ...basePart({ id: 'hat', name: 'Hat', role: 'extra', parentId: head.id }), extra: true, imageId: 'hat_img' });
+
+    const noArms = convertRigBodyType(rig, 'noArms');
+    expect(noArms.id).toBe(rig.id);
+    expect(noArms.parts.some((x) => x.role.includes('Arm'))).toBe(false);
+    const keptTorso = noArms.parts.find((x) => x.role === 'torso')!;
+    expect(keptTorso.id).toBe(torso.id);
+    expect(keptTorso.imageId).toBe('torso_img');
+    const hat = noArms.parts.find((x) => x.extra)!;
+    expect(hat.parentId).toBe(noArms.parts.find((x) => x.role === 'head')!.id);
+    expect(hat.imageId).toBe('hat_img');
+    expect(noArms.face.variants.eyes[0].imageId).toBe('eyes_img');
+
+    const objectShow = convertRigBodyType(rig, 'objectShow');
+    expect(objectShow.parts.some((x) => x.role === 'head')).toBe(false);
+    expect(objectShow.face.parentPartId).toBe(objectShow.parts.find((x) => x.role === 'torso')!.id);
+    expect(objectShow.parts.filter((x) => !x.visible).length).toBe(12);
+    expect(objectShow.parts.find((x) => x.role === 'torso')!.imageId).toBe('torso_img');
+
+    const backToRegular = convertRigBodyType(noArms, 'regular');
+    expect(backToRegular.parts.some((x) => x.role === 'upperArmR')).toBe(true);
+    expect(backToRegular.parts.some((x) => x.role.includes('Arm') && x.imageId !== null)).toBe(false);
   });
 });

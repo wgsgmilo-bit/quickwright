@@ -693,17 +693,7 @@
   }
   .export-side {
     padding: 12px;
-  }
-  .tour__bullets {
-    grid-template-columns: 1fr;
-  }
-  .tour__hero h3 {
-    font-size: 18px;
-  }
-  .tour__bullet {
-    padding: 10px;
-  }
-  .shortcut-grid {
+  }  .shortcut-grid {
     grid-template-columns: 1fr;
   }
   .rig-lib-list {
@@ -724,11 +714,7 @@
   }
   .aspect-chip em {
     display: none;
-  }
-  .demo-summary__chars {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .field-grid--4 {
+  }  .field-grid--4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .modal .input,
@@ -791,11 +777,7 @@
   .type-grid .type-card__radio {
     position: static;
     grid-area: radio;
-  }
-  .mode-pick {
-    grid-template-columns: 1fr;
-  }
-  .aspect-grid {
+  }  .aspect-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .format-grid {
@@ -805,19 +787,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
-  }
-  .tour__hero {
-    flex-direction: column;
-    gap: 10px;
-  }
-  .tour__dots {
-    gap: 4px;
-  }
-  .tour__dot {
-    width: 24px;
-    height: 24px;
-  }
-  .modal__foot {
+  }  .modal__foot {
     gap: 6px;
   }
   .modal__foot .btn--sm,
@@ -826,24 +796,7 @@
   }
   .about-facts {
     grid-template-columns: 1fr;
-  }
-  .demo-summary__chars {
-    grid-template-columns: 1fr;
-  }
-  .demo-char {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 8px;
-    padding: 8px 10px;
-    text-align: left;
-  }
-  .demo-char__icon {
-    margin-bottom: 0;
-  }
-  .demo-char em {
-    margin-left: auto;
-  }
-  .export-output-row .field {
+  }  .export-output-row .field {
     flex: 1 1 70px;
   }
   .stage-view__badge {

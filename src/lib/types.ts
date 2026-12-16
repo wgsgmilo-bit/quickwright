@@ -84,8 +84,10 @@ export interface RigPart {
   tint: string;
   flipX: boolean;
   rotationLimit: RotationLimit | null;
-  /** Placeholder size used before an image is assigned. */
+  /** Placeholder size used before an image is assigned, and the box that artwork fits into. */
   slotSize: { w: number; h: number };
+  /** Artwork size multiplier inside the slot (1 = fit to slot). */
+  artScale?: number;
   /** Marks extra parts the user added. */
   extra?: boolean;
 }
@@ -314,7 +316,6 @@ export interface Project {
   beatSnap: boolean;
   backgrounds: BackgroundLayer[];
   markers: Marker[];
-  tutorialDone?: boolean;
 }
 
 export interface RigLibraryEntry {
@@ -376,6 +377,26 @@ export const BODY_TYPE_INFO: Record<BodyType, { name: string; tagline: string; d
 /** Body types whose rigs include arm parts. */
 export function hasArms(bodyType: BodyType): boolean {
   return bodyType === 'regular';
+}
+
+const LIMB_ROLES: PartRole[] = [
+  'upperArmL',
+  'lowerArmL',
+  'handL',
+  'upperArmR',
+  'lowerArmR',
+  'handR',
+  'upperLegL',
+  'lowerLegL',
+  'footL',
+  'upperLegR',
+  'lowerLegR',
+  'footR',
+];
+
+/** True for arm and leg parts: the parts you can draw by hand. */
+export function isLimbRole(role: PartRole): boolean {
+  return LIMB_ROLES.includes(role);
 }
 
 /** The part that hosts the face for a given body type. */

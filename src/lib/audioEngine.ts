@@ -6,8 +6,57 @@
 import type { AudioAsset, AudioClip, Project } from './types';
 import { uid, nowIso } from './ids';
 import { peaksFromChannels } from './beat';
-import { computePeaksFromSamples, encodeWavMono16 } from './starterAudio';
 import { readFileAsDataUrl } from './imageCache';
+
+function writeAscii(view: DataView, offset: number, text: string) {
+  for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+}
+
+/** Encode mono float samples as a 16-bit PCM WAV file. */
+export function encodeWavMono16(samples: Float32Array, sampleRate: number): Uint8Array {
+  const dataBytes = samples.length * 2;
+  const buffer = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buffer);
+  writeAscii(view, 0, 'RIFF');
+  view.setUint32(4, 36 + dataBytes, true);
+  writeAscii(view, 8, 'WAVE');
+  writeAscii(view, 12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(view, 36, 'data');
+  view.setUint32(40, dataBytes, true);
+  let o = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    o += 2;
+  }
+  return new Uint8Array(buffer);
+}
+
+/** Compute mono peaks for waveform drawing. */
+export function computePeaksFromSamples(samples: Float32Array, bins = 600): number[] {
+  const peaks: number[] = [];
+  const step = Math.max(1, Math.floor(samples.length / bins));
+  let globalMax = 0;
+  for (let b = 0; b < bins; b++) {
+    const start = (b * samples.length) / bins;
+    const end = Math.min(samples.length, ((b + 1) * samples.length) / bins);
+    let peak = 0;
+    for (let i = Math.floor(start); i < end; i += Math.max(1, Math.floor(step / 24))) {
+      const v = Math.abs(samples[i]);
+      if (v > peak) peak = v;
+    }
+    peaks.push(peak);
+    if (peak > globalMax) globalMax = peak;
+  }
+  return peaks.map((p) => (globalMax > 0 ? Math.min(1, p / globalMax) : 0));
+}
 
 const MIME_CANDIDATES = [
   'audio/webm;codecs=opus',

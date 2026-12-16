@@ -1,6 +1,6 @@
 [package]
 name = "quickwright"
-version = "1.0.0"
+version = "1.1.0"
 description = "Quickwright — a free, open-source 2D rig-based animation studio"
 authors = ["Milo (WGSGSBit)"]
 edition = "2021"

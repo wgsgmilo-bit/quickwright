@@ -23,10 +23,10 @@ import {
   useLayoutPersistence,
   usePlayback,
 } from './hooks/useAppHooks';
-import { buildStarterProject } from './lib/templates';
+import { createBlankProject } from './lib/templates';
 import { normalizeProject } from './lib/fileio';
 import { preloadImages } from './lib/imageCache';
-import { hasSeenTutorial, loadAutosave, loadLayout, loadRigLibrary } from './lib/storage';
+import { loadAutosave, loadLayout, loadRigLibrary } from './lib/storage';
 import type { Project, RigLibraryEntry } from './lib/types';
 
 const SPLASH_MIN_MS = 1250;
@@ -52,7 +52,7 @@ export default function App() {
         const raw = await loadAutosave();
         if (raw) restored = normalizeProject(raw);
       } catch (err) {
-        console.warn('[boot] Could not restore autosave; loading the demo studio instead.', err);
+        console.warn('[boot] Could not restore autosave; starting a blank project instead.', err);
       }
       let library: RigLibraryEntry[] = [];
       try {
@@ -66,7 +66,7 @@ export default function App() {
       if (cancelled) return;
 
       const st = useStore.getState();
-      const project = restored ?? buildStarterProject();
+      const project = restored ?? createBlankProject('Untitled Project', 'regular', '16:9');
       st.replaceProject(project);
       applySavedLayout(layout);
       useStore.getState().setLibrary(library);
@@ -79,9 +79,6 @@ export default function App() {
         if (!cancelled) setShowSplash(false);
       }, SPLASH_FADE_MS);
 
-      if (!hasSeenTutorial()) {
-        useStore.getState().openModal('tutorial');
-      }
     })();
     return () => {
       cancelled = true;

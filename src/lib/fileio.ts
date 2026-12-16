@@ -168,7 +168,7 @@ export async function openProjectFromFile(): Promise<{ project: Project; filenam
 /* ------------------------------------------------------------------ */
 
 export function serializeProject(project: Project): string {
-  const out: Project = { ...project, updatedAt: nowIso(), app: 'Quickwright 1.0.0' };
+  const out: Project = { ...project, updatedAt: nowIso(), app: 'Quickwright 1.1.0' };
   return JSON.stringify(out);
 }
 
@@ -230,6 +230,7 @@ function normalizePart(raw: any): RigPart | null {
     flipX: Boolean(raw.flipX),
     rotationLimit: limit ? { min: finite(limit.min, -180), max: finite(limit.max, 180) } : null,
     slotSize: { w: Math.max(1, finite(slot.w, 120)), h: Math.max(1, finite(slot.h, 120)) },
+    artScale: clamp(finite(raw.artScale, 1), 0.05, 8),
     extra: raw.extra ? true : undefined,
   };
 }
@@ -384,7 +385,7 @@ export function normalizeProject(raw: any): Project {
   const project: Project = {
     format: 'quickwright-project',
     version: 1,
-    app: 'Quickwright 1.0.0',
+    app: 'Quickwright 1.1.0',
     id: typeof raw.id === 'string' ? raw.id : uid('proj'),
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name : 'Untitled Project',
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowIso(),
@@ -407,7 +408,6 @@ export function normalizeProject(raw: any): Project {
     beatSnap: Boolean(raw.beatSnap),
     backgrounds: [],
     markers: [],
-    tutorialDone: Boolean(raw.tutorialDone),
   };
 
   // Images
