@@ -143,7 +143,7 @@ Bundles are written to `src-tauri/target/release/bundle/`:
 
 ## Android build
 
-Requirements: **Android Studio** (SDK + NDK 27), **Java 17**, Rust with the Android targets, and Node.js 22+.
+Requirements: **Android Studio** (SDK + NDK 28), **Java 17**, Rust with the Android targets, and Node.js 22+.
 
 ```bash
 rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
@@ -152,7 +152,7 @@ npm run android:init     # tauri android init + microphone permission patch
 npm run android:build    # builds an APK
 ```
 
-The APK is written under `src-tauri/gen/android/app/build/outputs/apk/`. The `scripts/patch-android.mjs` step adds `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` to the generated manifest so voice recording works, and adds a release signing config that reads `src-tauri/gen/android/keystore.properties` (`keyAlias`, `password`, `storeFile`). The CI workflow decodes its keystore from repository secrets and publishes signed release APKs for `arm64-v8a` and `armeabi-v7a`. For a local signed release build, create that `keystore.properties` file and run `npx tauri android build --apk --split-per-abi` (release mode is the default).
+The APK is written under `src-tauri/gen/android/app/build/outputs/apk/`. The `scripts/patch-android.mjs` step adds `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` to the generated manifest so voice recording works, and adds a release signing config that reads `src-tauri/gen/android/keystore.properties` (`keyAlias`, `password`, `storeFile`). The CI workflow decodes its keystore from repository secrets and publishes signed release APKs for `arm64-v8a` and `armeabi-v7a`. It builds the 64-bit library with 16 KB ELF alignment and checks the alignment of every APK, because Android 15+ phones with 16 KB memory pages (such as the Galaxy S25) refuse to install libraries that use 4 KB alignment. For a local signed release build, create that `keystore.properties` file and run `npx tauri android build --apk --split-per-abi` (release mode is the default).
 
 ## Releases and CI
 

@@ -75,11 +75,11 @@ jobs:
           java-version: 17
       - uses: android-actions/setup-android@v4
       - name: Install Android NDK
-        run: sdkmanager "ndk;27.0.12077973"
+        run: sdkmanager "ndk;28.2.13676358"
       - name: Configure Android environment
         run: |
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
@@ -107,6 +107,10 @@ jobs:
             echo "storeFile=$RUNNER_TEMP/quickwright-release.p12"
           } > src-tauri/gen/android/keystore.properties
       - name: Build release APKs
+        env:
+          # Android 15+ phones (for example Galaxy S25) can use 16 KB memory pages.
+          # Force 16 KB ELF alignment for the 64-bit native library.
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
         run: |
           set -o pipefail
           npx tauri android build --apk --split-per-abi --target aarch64 armv7 2>&1 | tee "$RUNNER_TEMP/android-build.log"
@@ -135,7 +139,35 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           for f in artifacts/*.apk; do
             "$BT/apksigner" verify --print-certs "$f"
+            # Shared libraries must be stored uncompressed and 16 KB aligned in the zip.
+            "$BT/zipalign" -c -P 16 4 "$f"
           done
+          # Android 15+ phones with 16 KB memory pages reject libraries with 4 KB ELF alignment.
+          python3 - <<'PY'
+          import glob, struct, sys, zipfile
+          bad = []
+          for apk in sorted(glob.glob("artifacts/*arm64-v8a.apk")):
+              with zipfile.ZipFile(apk) as z:
+                  libs = [n for n in z.namelist() if n.startswith("lib/arm64-v8a/") and n.endswith(".so")]
+                  if not libs:
+                      bad.append(f"{apk}: no arm64-v8a native library")
+                  for name in libs:
+                      data = z.read(name)
+                      phoff = struct.unpack_from("<Q", data, 32)[0]
+                      phentsize = struct.unpack_from("<H", data, 54)[0]
+                      phnum = struct.unpack_from("<H", data, 56)[0]
+                      for i in range(phnum):
+                          off = phoff + i * phentsize
+                          if struct.unpack_from("<I", data, off)[0] != 1:
+                              continue
+                          align = struct.unpack_from("<Q", data, off + 48)[0]
+                          if align % 0x4000:
+                              bad.append(f"{apk}:{name} LOAD segment alignment {hex(align)} is not 16 KB")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("16 KB page-size check passed: ELF LOAD segments and zip entries are 16 KB aligned.")
+          PY
           ls -lh artifacts
       - uses: actions/upload-artifact@v4
         with:
