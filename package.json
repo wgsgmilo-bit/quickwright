@@ -5,10 +5,10 @@
   "description": "Quickwright — a free, open-source 2D rig-based animation studio. Created by Milo (WGSGSBit).",
   "author": "Milo (WGSGSBit) — https://github.com/wgsgmilo-bit",
   "license": "MIT",
-  "homepage": "https://github.com/wgsgmilo-bit/animatio#readme",
+  "homepage": "https://github.com/wgsgmilo-bit/quickwright#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wgsgmilo-bit/animatio.git"
+    "url": "https://github.com/wgsgmilo-bit/quickwright.git"
   },
   "type": "module",
   "scripts": {

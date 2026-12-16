@@ -43,7 +43,7 @@
     "longDescription": "Quickwright is a free, open-source 2D animation studio built around rigging. Import artwork for each body part, place pivots and joints, build parent-child hierarchies and two-bone IK, then animate with keyframes, audio, parallax backgrounds and camera moves.",
     "copyright": "Copyright (c) 2026 Milo (WGSGSBit)",
     "publisher": "Milo (WGSGSBit)",
-    "homepage": "https://github.com/wgsgmilo-bit/animatio",
+    "homepage": "https://github.com/wgsgmilo-bit/quickwright",
     "linux": {
       "deb": {
         "depends": []

@@ -12,13 +12,13 @@ Created by **Milo (WGSGSBit)** · [@wgsgmilo-bit](https://github.com/wgsgmilo-bi
 
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/wgsgmilo-bit/animatio/releases/latest).
+Get the latest version from the [Releases page](https://github.com/wgsgmilo-bit/quickwright/releases/latest).
 
 | Platform | Downloads |
 | --- | --- |
-| **Windows** | [Installer (.exe)](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/Quickwright_1.0.0_x64-setup.exe) · [MSI (.msi)](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/Quickwright_1.0.0_x64_en-US.msi) |
-| **Linux** | [AppImage](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/Quickwright_1.0.0_amd64.AppImage) · [Debian (.deb)](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/Quickwright_1.0.0_amd64.deb) |
-| **Android** | [APK](https://github.com/wgsgmilo-bit/animatio/releases/download/v1.0.0/quickwright-android.apk) (debug build) |
+| **Windows** | [Installer (.exe)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_x64-setup.exe) · [MSI (.msi)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_x64_en-US.msi) |
+| **Linux** | [AppImage](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_amd64.AppImage) · [Debian (.deb)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/Quickwright_1.0.0_amd64.deb) |
+| **Android** | [APK](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.0.0/quickwright-android.apk) (debug build) |
 
 On Windows and Linux, download the file for your system and open it. On Android, allow installation from this source when your device asks.
 
