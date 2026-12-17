@@ -1020,6 +1020,27 @@
 .face-settings .field {
   gap: 3px;
 }
+.face-offsets {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-soft);
+}
+.face-offset-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+}
+.face-offset-row__label {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: #aeb9c9;
+}
+.face-offset-row .num-wrap {
+  width: 100%;
+}
 
 /* easing curve preview */
 .curve-preview {

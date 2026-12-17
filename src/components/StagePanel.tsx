@@ -51,15 +51,18 @@ export function StagePanel() {
 
   const hint = isBackgrounds
     ? 'Camera keys move every layer with its own parallax depth · Edit layers in the Backgrounds panel'
-    : isRig
-      ? 'Drag the cyan pivot to re-aim a joint · Drag parts to adjust the rest pose · Drag pink handles to pose IK'
-      : viewMode === 'rig'
-        ? 'Rig view · the skeleton follows your animation at the playhead'
-        : viewMode === 'split'
-          ? 'Art and rig side by side · both views stay in sync'
-          : stageTool === 'camera'
-            ? 'Drag anywhere to pan the camera · Scroll or pinch to zoom the view'
-            : 'Drag a part to move it and key its position · Drag pink targets to pose IK · Scroll or pinch to zoom';
+    : stageTool === 'move'
+      ? 'Move rig: drag the stage to move the whole character · Tap Move rig again to go back'
+      : isRig
+        ? 'Drag the cyan pivot to re-aim a joint · Drag parts for the rest pose · Drag the pink face handle to move the face'
+        : viewMode === 'rig'
+          ? 'Rig view · the skeleton follows your animation at the playhead'
+          : viewMode === 'split'
+            ? 'Art and rig side by side · both views stay in sync'
+            : stageTool === 'camera'
+              ? 'Drag anywhere to pan the camera · Scroll or pinch to zoom the view'
+              : 'Drag a part to move it and key its position · Use Move rig to move the whole character';
+  const canMoveRig = !isBackgrounds;
 
   return (
     <section className={`stage-panel ${isBackgrounds ? 'stage-panel--bg' : ''}`} aria-label="Stage">
@@ -155,6 +158,18 @@ export function StagePanel() {
         )}
 
         <div className="stage-toolbar__right">
+          {canMoveRig && (
+            <button
+              type="button"
+              className={`icon-btn icon-btn--sm stage-tool ${stageTool === 'move' ? 'is-active' : ''}`}
+              onClick={() => setStageTool(stageTool === 'move' ? 'select' : 'move')}
+              title={stageTool === 'move' ? 'Move rig tool (drag stage to move the whole character)' : 'Move rig tool: drag the whole character'}
+              aria-pressed={stageTool === 'move'}
+            >
+              <Icon name="move" size={16} />
+              <span className="stage-tool__label">Move rig</span>
+            </button>
+          )}
           {tab === 'animate' && viewMode !== 'rig' && (
             <button
               type="button"

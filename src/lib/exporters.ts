@@ -322,7 +322,7 @@ async function exportPngSequence(
   files['quickwright-sequence.json'] = strToU8(
     JSON.stringify(
       {
-        app: 'Quickwright 1.1.0',
+        app: 'Quickwright 1.2.0',
         type: 'png-sequence',
         fps: opts.fps,
         width: opts.width,

@@ -71,7 +71,7 @@ interface ViewState {
   oy: number;
 }
 
-type DragKind = 'part' | 'pivot' | 'ik' | 'camera' | 'pan';
+type DragKind = 'part' | 'pivot' | 'ik' | 'camera' | 'pan' | 'root' | 'face';
 
 interface DragState {
   kind: DragKind;
@@ -86,6 +86,8 @@ interface DragState {
   // pan
   startPanX?: number;
   startPanY?: number;
+  // root (whole character placement)
+  originStart?: Vec2;
   // part
   characterId?: string;
   partId?: string;
@@ -227,6 +229,34 @@ function drawIKHandle(g: Graphics, pt: Vec2, viewScale: number, selected: boolea
   g.circle(pt.x, pt.y, 2.1 * px).fill({ color: COL.pink, alpha });
 }
 
+function drawFaceHandle(g: Graphics, pt: Vec2, viewScale: number) {
+  const px = 1 / viewScale;
+  const r = 9.5 * px;
+  g.circle(pt.x, pt.y, r + 5.5 * px).fill({ color: COL.pink, alpha: 0.12 });
+  g.circle(pt.x, pt.y, r).fill({ color: 0x140a1a, alpha: 0.9 }).stroke({ width: 2 * px, color: COL.pink, alpha: 1 });
+  // Tiny face glyph so the handle is easy to recognise.
+  g.circle(pt.x - 3 * px, pt.y - 2 * px, 1.3 * px).fill({ color: COL.pink, alpha: 1 });
+  g.circle(pt.x + 3 * px, pt.y - 2 * px, 1.3 * px).fill({ color: COL.pink, alpha: 1 });
+  g.moveTo(pt.x - 3.4 * px, pt.y + 1.6 * px)
+    .quadraticCurveTo(pt.x, pt.y + 5 * px, pt.x + 3.4 * px, pt.y + 1.6 * px)
+    .stroke({ width: 1.5 * px, color: COL.pink, alpha: 1, cap: 'round' });
+}
+
+function drawMoveHandle(g: Graphics, pt: Vec2, viewScale: number) {
+  const px = 1 / viewScale;
+  const r = 17 * px;
+  const a = 5.5 * px;
+  const b = 11 * px;
+  g.circle(pt.x, pt.y, r + 6 * px).fill({ color: COL.lime, alpha: 0.12 });
+  g.circle(pt.x, pt.y, r).fill({ color: 0x0a1016, alpha: 0.9 }).stroke({ width: 2.2 * px, color: COL.lime, alpha: 1 });
+  g.moveTo(pt.x - b, pt.y).lineTo(pt.x + b, pt.y).moveTo(pt.x, pt.y - b).lineTo(pt.x, pt.y + b);
+  g.moveTo(pt.x - b + a * 0.7, pt.y - a * 0.7).lineTo(pt.x - b, pt.y).lineTo(pt.x - b + a * 0.7, pt.y + a * 0.7);
+  g.moveTo(pt.x + b - a * 0.7, pt.y - a * 0.7).lineTo(pt.x + b, pt.y).lineTo(pt.x + b - a * 0.7, pt.y + a * 0.7);
+  g.moveTo(pt.x - a * 0.7, pt.y - b + a * 0.7).lineTo(pt.x, pt.y - b).lineTo(pt.x + a * 0.7, pt.y - b + a * 0.7);
+  g.moveTo(pt.x - a * 0.7, pt.y + b - a * 0.7).lineTo(pt.x, pt.y + b).lineTo(pt.x + a * 0.7, pt.y + b - a * 0.7);
+  g.stroke({ width: 1.9 * px, color: COL.lime, alpha: 1, cap: 'round', join: 'round' });
+}
+
 function drawSelectedPart(g: Graphics, p: EvaluatedPart, viewScale: number, bigPivot: boolean) {
   const px = 1 / viewScale;
   // Outline of the transformed image box.
@@ -295,6 +325,20 @@ function drawOverlay(
   // Thin frame around the artboard in art mode.
   if (!rigOnly) {
     g.rect(0, 0, W, H).stroke({ width: 1 * px, color: 0xffffff, alpha: 0.1 });
+  }
+
+  // Move rig tool handle: sits at the active character's origin.
+  if (evActive && (tab === 'animate' || tab === 'rig') && stageTool === 'move') {
+    drawMoveHandle(g, matApply(evActive.rootMatrix, 0, 0), latest.scale);
+  }
+
+  // Face anchor handle in the Rig tab (drag it to move brows, eyes and mouth together).
+  if (tab === 'rig' && activeChar && activeRig && evActive && evActive.rigId === activeRig.id && activeRig.face.parentPartId) {
+    const hostPart = evActive.parts.find((x) => x.partId === activeRig.face.parentPartId);
+    if (hostPart && hostPart.visible) {
+      const anchor = matApply(hostPart.containerStage, activeRig.face.offset.x, activeRig.face.offset.y);
+      drawFaceHandle(g, anchor, latest.scale);
+    }
   }
 
   if (rigOnly) {
@@ -581,7 +625,8 @@ export function StageView(props: StageViewProps) {
           const tex = getTex(face.imageId);
           if (!tex) continue;
           const item = getItem(`face:${c.id}:${face.slot}`);
-          item.sprite.anchor.set(0.5, 0.5);
+          // face.matrix maps the face picture's top-left corner (same as the exporter).
+          item.sprite.anchor.set(0, 0);
           item.sprite.texture = tex;
           item.sprite.width = face.width;
           item.sprite.height = face.height;
@@ -654,7 +699,7 @@ export function StageView(props: StageViewProps) {
   /* Hit testing (stage coordinates)                                     */
   /* ------------------------------------------------------------------ */
 
-  const pick = useCallback((stagePt: Vec2): { type: 'ik' | 'pivot' | 'part'; chainId?: string; partId?: string; characterId?: string } | null => {
+  const pick = useCallback((stagePt: Vec2): { type: 'ik' | 'pivot' | 'part' | 'face'; chainId?: string; partId?: string; characterId?: string } | null => {
     const latest = latestRef.current;
     const p = propsRef.current;
     if (!latest || !p.interactive) return null;
@@ -686,6 +731,17 @@ export function StageView(props: StageViewProps) {
       if (evPart && evPart.visible) {
         if (Math.hypot(stagePt.x - evPart.pivotStage.x, stagePt.y - evPart.pivotStage.y) <= 19 / scale) {
           return { type: 'pivot', partId: evPart.partId, characterId: evActive.id };
+        }
+      }
+    }
+
+    // 2b. Face anchor handle (Rig tab only).
+    if (currentTab === 'rig' && evActive && activeRig && evActive.rigId === activeRig.id && activeRig.face.parentPartId) {
+      const hostPart = evActive.parts.find((x) => x.partId === activeRig.face.parentPartId);
+      if (hostPart && hostPart.visible) {
+        const anchor = matApply(hostPart.containerStage, activeRig.face.offset.x, activeRig.face.offset.y);
+        if (Math.hypot(stagePt.x - anchor.x, stagePt.y - anchor.y) <= 20 / scale) {
+          return { type: 'face', characterId: evActive.id };
         }
       }
     }
@@ -881,6 +937,27 @@ export function StageView(props: StageViewProps) {
 
           const p = propsRef.current;
           const latest = latestRef.current;
+
+          // Move rig tool: drag anywhere on the stage to move the whole character.
+          if ((st.tab === 'animate' || st.tab === 'rig') && st.stageTool === 'move') {
+            const activeChar = st.project.characters.find((c) => c.id === st.project.activeCharacterId) ?? st.project.characters[0];
+            if (activeChar) {
+              dragRef.current = {
+                kind: 'root',
+                pointerId: e.pointerId,
+                pointerType: e.pointerType,
+                pending: true,
+                moved: false,
+                startClientX: e.clientX,
+                startClientY: e.clientY,
+                startStage: stage,
+                characterId: activeChar.id,
+                originStart: { ...activeChar.origin },
+              };
+              return;
+            }
+          }
+
           const hit = pick(stage);
           if (hit && latest) {
             if (hit.type === 'ik' && hit.chainId) {
@@ -926,6 +1003,32 @@ export function StageView(props: StageViewProps) {
                   partId: hit.partId,
                   evChar,
                   evPart,
+                };
+              }
+              return;
+            }
+
+            if (hit.type === 'face') {
+              const charId = hit.characterId ?? st.project.activeCharacterId;
+              st.selectPart(null);
+              const evChar = latest.scene.characters.find((c) => c.id === charId);
+              const now = useStore.getState();
+              const ch = now.project.characters.find((c) => c.id === charId);
+              const rig = ch?.bodies.find((b) => b.id === ch.activeBodyId) ?? ch?.bodies[0];
+              const evHost = evChar?.parts.find((x) => x.partId === rig?.face.parentPartId);
+              if (evChar && evHost) {
+                dragRef.current = {
+                  kind: 'face',
+                  pointerId: e.pointerId,
+                  pointerType: e.pointerType,
+                  pending: true,
+                  moved: false,
+                  startClientX: e.clientX,
+                  startClientY: e.clientY,
+                  startStage: stage,
+                  characterId: charId,
+                  evChar,
+                  evPart: evHost,
                 };
               }
               return;
@@ -1005,6 +1108,8 @@ export function StageView(props: StageViewProps) {
               const stage = stageOf(e.clientX, e.clientY);
               if (p.mode === 'art' && st.tab === 'animate' && st.stageTool === 'camera') {
                 canvas.style.cursor = 'grab';
+              } else if (p.interactive && (st.tab === 'animate' || st.tab === 'rig') && st.stageTool === 'move') {
+                canvas.style.cursor = 'grab';
               } else {
                 const hit = pick(stage);
                 canvas.style.cursor = hit ? 'pointer' : p.interactive && (st.tab === 'animate' || st.tab === 'rig') ? 'grab' : 'default';
@@ -1070,6 +1175,18 @@ export function StageView(props: StageViewProps) {
               { x: drag.startCam.x - dx / z, y: drag.startCam.y - dy / z, zoom: drag.startCam.zoom },
               { label: 'Keyframe camera', coalesce: 'drag-camera' },
             );
+          } else if (drag.kind === 'root' && drag.characterId && drag.originStart) {
+            const zoom = Math.max(0.05, latestRef.current?.scene.camera.zoom ?? 1);
+            st.updateCharacter(
+              drag.characterId,
+              { origin: { x: drag.originStart.x + dx / zoom, y: drag.originStart.y + dy / zoom } },
+              { coalesce: `drag-root:${drag.characterId}` },
+            );
+          } else if (drag.kind === 'face' && drag.evPart) {
+            const local = matApply(matInvert(drag.evPart.containerStage), stage.x, stage.y);
+            st.updateRigFace({
+              offset: { x: Math.round(local.x * 10) / 10, y: Math.round(local.y * 10) / 10 },
+            });
           }
         };
 

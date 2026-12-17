@@ -36,7 +36,7 @@ import type {
   RotationLimit,
   Vec2,
 } from './lib/types';
-import { DEFAULT_CAMERA, DEFAULT_PART_POSE, FACE_SLOTS, PART_ROLE_LABELS } from './lib/types';
+import { BODY_TYPE_INFO, DEFAULT_CAMERA, DEFAULT_PART_POSE, FACE_SLOTS, PART_ROLE_LABELS, faceSlotOffset } from './lib/types';
 import { uid, nowIso } from './lib/ids';
 import { clamp, matApply, matCompose } from './lib/math';
 import {
@@ -69,7 +69,7 @@ import { saveRigLibrary } from './lib/storage';
 export type TabId = 'animate' | 'rig' | 'audio' | 'backgrounds' | 'draw' | 'futures';
 export type DockPanel = 'layers' | 'assets' | 'properties';
 export type StageViewMode = 'art' | 'rig' | 'split';
-export type StageTool = 'select' | 'camera';
+export type StageTool = 'select' | 'camera' | 'move';
 export type ModalId = 'new' | 'newCharacter' | 'export' | 'about' | 'rigLibrary' | 'shortcuts' | null;
 export type MobileSheet = DockPanel | 'clip' | 'key' | null;
 export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'error';
@@ -238,9 +238,9 @@ export interface QuickState {
   deletePart: (partId: string) => void;
   setPartParent: (partId: string, parentId: string | null) => void;
   movePartZ: (partId: string, direction: 'up' | 'down' | 'top' | 'bottom') => void;
-  updateRigFace: (patch: Partial<{ parentPartId: string | null; offset: Partial<Vec2>; scale: number }>) => void;
+  updateRigFace: (patch: Partial<{ parentPartId: string | null; offset: Partial<Vec2>; scale: number; slotOffsets: Partial<Record<FaceSlot, Partial<Vec2>>> }>) => void;
   setFaceVariant: (slot: FaceSlot, variantId: string, makeKey: boolean) => void;
-  addFaceVariant: (slot: FaceSlot, name: string, asset: ImageAsset | null) => void;
+  addFaceVariant: (slot: FaceSlot, name: string, asset: ImageAsset | null, makeKey?: boolean) => void;
   renameFaceVariant: (slot: FaceSlot, variantId: string, name: string) => void;
   removeFaceVariant: (slot: FaceSlot, variantId: string) => void;
   addIKChain: (lowerPartId?: string) => void;
@@ -635,8 +635,8 @@ export const useStore = create<QuickState>()((set, get) => {
       if (get().selectedPartId && nowRig && !nowRig.parts.some((p) => p.id === get().selectedPartId)) {
         set({ selectedPartId: null, selectedChainId: null, selectedKeys: [] });
       }
-      const label = bodyType === 'regular' ? 'Regular' : bodyType === 'noArms' ? 'No Arms' : 'Object Show';
-      get().showToast(`Body type changed to ${label}`, 'success');
+      const label = BODY_TYPE_INFO[bodyType]?.name ?? bodyType;
+      get().showToast(`Body type changed to ${label}. Existing parts keep their place.`, 'success');
     },
 
     renameProject: (name) => {
@@ -1288,6 +1288,18 @@ export const useStore = create<QuickState>()((set, get) => {
           if (patch.parentPartId !== undefined) rig.face.parentPartId = patch.parentPartId;
           if (patch.offset) rig.face.offset = { ...rig.face.offset, ...patch.offset };
           if (patch.scale !== undefined) rig.face.scale = clamp(patch.scale, 0.05, 8);
+          if (patch.slotOffsets) {
+            const next = { ...(rig.face.slotOffsets ?? {}) } as Record<FaceSlot, Vec2>;
+            for (const slot of FACE_SLOTS) {
+              const cur = faceSlotOffset(rig.face, slot);
+              const part = patch.slotOffsets[slot];
+              next[slot] = {
+                x: Number.isFinite(part?.x) ? (part!.x as number) : cur.x,
+                y: Number.isFinite(part?.y) ? (part!.y as number) : cur.y,
+              };
+            }
+            rig.face.slotOffsets = next;
+          }
         },
         { coalesce: 'rig-face' },
       );
@@ -1296,30 +1308,39 @@ export const useStore = create<QuickState>()((set, get) => {
     setFaceVariant: (slot, variantId, makeKey) => {
       const character = activeChar(get());
       if (!character) return;
-      let keyId: string | null = null;
-      let trackId = '';
       edit(makeKey ? 'Face swap key' : 'Set face', (d) => {
         const ch = d.characters.find((c) => c.id === character.id);
         if (!ch) return;
         ch.faceState[slot] = variantId;
         if (makeKey) {
           const track = ensureFaceTrack(d, ch.id, slot);
-          trackId = track.id;
-          keyId = upsertKey(track, get().time, variantId, 'step');
+          upsertKey(track, get().time, variantId, 'step');
         }
       });
-      if (makeKey && keyId) set({ selectedKeys: makeKeyRefs(trackId, keyId), selectedPartId: null, selectedChainId: null });
+      // Keep the character face list open (do not switch the panel to the key inspector)
+      // so several expression shapes can be tried and keyed in a row.
     },
 
-    addFaceVariant: (slot, name, asset) => {
+    addFaceVariant: (slot, name, asset, makeKey = false) => {
       const character = activeChar(get());
       if (!character) return;
-      edit('Add face shape', (d) => {
+      edit(makeKey ? 'Add and key face shape' : 'Add face shape', (d) => {
         if (asset) d.images = { ...d.images, [asset.id]: asset };
         const ch = d.characters.find((c) => c.id === character.id);
         const rig = rigOfChar(ch);
-        if (!rig) return;
-        rig.face.variants[slot].push({ id: uid('fv'), name: name.trim() || `Shape ${rig.face.variants[slot].length + 1}`, imageId: asset?.id ?? null });
+        if (!rig || !ch) return;
+        const variantId = uid('fv');
+        rig.face.variants[slot].push({
+          id: variantId,
+          name: name.trim() || `Shape ${rig.face.variants[slot].length + 1}`,
+          imageId: asset?.id ?? null,
+        });
+        // Make the new shape active right away so it shows on the stage.
+        ch.faceState[slot] = variantId;
+        if (makeKey) {
+          const track = ensureFaceTrack(d, ch.id, slot);
+          upsertKey(track, get().time, variantId, 'step');
+        }
       });
     },
 

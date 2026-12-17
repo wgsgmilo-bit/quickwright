@@ -6,8 +6,8 @@
  * app stays fully usable in the web preview.
  */
 import type { AnyTrack, AudioAsset, AudioClip, BackgroundLayer, Character, ImageAsset, Project, Rig, RigPart } from './types';
-import { DEFAULT_PART_POSE, FACE_SLOTS, faceHostRole, hasArms } from './types';
-import { aspectFromSize, aspectDimensions, createBlankCharacter, createScaffoldRig } from './templates';
+import { DEFAULT_FACE_SLOT_OFFSETS, DEFAULT_PART_POSE, FACE_SLOTS, faceHostRole, hasArms } from './types';
+import { aspectFromSize, aspectDimensions, convertRigBodyType, createBlankCharacter, createScaffoldRig } from './templates';
 import { repairRig } from './rigUtils';
 import { uid, nowIso } from './ids';
 import { clamp } from './math';
@@ -168,7 +168,7 @@ export async function openProjectFromFile(): Promise<{ project: Project; filenam
 /* ------------------------------------------------------------------ */
 
 export function serializeProject(project: Project): string {
-  const out: Project = { ...project, updatedAt: nowIso(), app: 'Quickwright 1.1.0' };
+  const out: Project = { ...project, updatedAt: nowIso(), app: 'Quickwright 1.2.0' };
   return JSON.stringify(out);
 }
 
@@ -252,6 +252,14 @@ function normalizeRig(raw: any, fallbackName: string): Rig {
       }));
     if (variants[slot].length === 0) variants[slot] = [{ id: uid('fv'), name: 'Default', imageId: null }];
   }
+  const slotOffsetsRaw = raw?.face?.slotOffsets ?? {};
+  const slotOffsets = {} as Record<(typeof FACE_SLOTS)[number], { x: number; y: number }>;
+  for (const slot of FACE_SLOTS) {
+    slotOffsets[slot] = {
+      x: finite(slotOffsetsRaw?.[slot]?.x, DEFAULT_FACE_SLOT_OFFSETS[slot].x),
+      y: finite(slotOffsetsRaw?.[slot]?.y, DEFAULT_FACE_SLOT_OFFSETS[slot].y),
+    };
+  }
   const rig: Rig = {
     id: typeof raw?.id === 'string' ? raw.id : uid('rig'),
     name: typeof raw?.name === 'string' ? raw.name : fallbackName,
@@ -261,6 +269,7 @@ function normalizeRig(raw: any, fallbackName: string): Rig {
       offset: { x: finite(raw?.face?.offset?.x, 0), y: finite(raw?.face?.offset?.y, 0) },
       scale: finite(raw?.face?.scale, 1),
       variants,
+      slotOffsets,
     },
     ikChains: Array.isArray(raw?.ikChains)
       ? raw.ikChains
@@ -281,11 +290,23 @@ function normalizeRig(raw: any, fallbackName: string): Rig {
 }
 
 function normalizeCharacter(raw: any, index: number): Character {
-  const bodyType = raw?.bodyType === 'noArms' || raw?.bodyType === 'objectShow' ? raw.bodyType : 'regular';
+  // Older projects used the "noArms" body type. It is now the South Park cutout body type.
+  const legacyNoArms = raw?.bodyType === 'noArms';
+  const rawType = legacyNoArms ? 'southPark' : raw?.bodyType;
+  const bodyType: Character['bodyType'] = rawType === 'southPark' || rawType === 'objectShow' ? rawType : 'regular';
   let bodies: Rig[] = Array.isArray(raw?.bodies)
     ? raw.bodies.map((r: any, i: number) => normalizeRig(r, i === 0 ? 'Default' : `Body ${i + 1}`))
     : [];
   if (bodies.length === 0) bodies = [createScaffoldRig(bodyType, 'Default')];
+  if (legacyNoArms) {
+    // Old No Arms rigs become South Park rigs: existing parts stay, missing arm parts are added.
+    bodies = bodies.map((r) => {
+      const converted = convertRigBodyType(r, 'southPark');
+      converted.id = r.id;
+      converted.name = r.name;
+      return converted;
+    });
+  }
   const activeBodyId = bodies.some((b) => b.id === raw?.activeBodyId) ? raw.activeBodyId : bodies[0].id;
   const faceState: Character['faceState'] = { eyes: '', brows: '', mouth: '' };
   const activeRig = bodies.find((b) => b.id === activeBodyId)!;
@@ -385,7 +406,7 @@ export function normalizeProject(raw: any): Project {
   const project: Project = {
     format: 'quickwright-project',
     version: 1,
-    app: 'Quickwright 1.1.0',
+    app: 'Quickwright 1.2.0',
     id: typeof raw.id === 'string' ? raw.id : uid('proj'),
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name : 'Untitled Project',
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowIso(),

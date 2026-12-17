@@ -17,7 +17,7 @@ import type {
   RigPart,
   RigFace,
 } from './types';
-import { FACE_SLOTS } from './types';
+import { FACE_SLOTS, isLimbRole } from './types';
 import { clamp, matApply, matCompose, matMul } from './math';
 import { nowIso, uid } from './ids';
 
@@ -129,12 +129,24 @@ function emptyVariants(prefix: string, imageIds?: Partial<Record<FaceSlot, { id:
   return out;
 }
 
-function faceConfig(parentPartId: string, offsetX: number, offsetY: number, scale: number, variants: Record<FaceSlot, FaceVariant[]>): RigFace {
+function faceConfig(
+  parentPartId: string,
+  offsetX: number,
+  offsetY: number,
+  scale: number,
+  spread: number,
+  variants: Record<FaceSlot, FaceVariant[]>,
+): RigFace {
   return {
     parentPartId,
     offset: { x: offsetX, y: offsetY },
     scale,
     variants,
+    slotOffsets: {
+      brows: { x: 0, y: -spread },
+      eyes: { x: 0, y: 0 },
+      mouth: { x: 0, y: spread },
+    },
   };
 }
 
@@ -146,11 +158,63 @@ function defaultFaceState(rig: Rig): Record<FaceSlot, string> {
   };
 }
 
+interface LimbLayout {
+  legs: {
+    upperX: number; upperY: number; upperRot: number; upperPivotY: number; upperBoneY: number; upperSlot: [number, number];
+    lowerPivotY: number; lowerRestY: number; lowerRot: number; lowerBoneY: number; lowerSlot: [number, number];
+    footPivot: [number, number]; footRestY: number; footBone: [number, number]; footSlot: [number, number];
+  };
+  arms: {
+    upperX: number; upperY: number; upperRot: number; upperPivotY: number; upperBoneY: number; upperSlot: [number, number];
+    lowerPivotY: number; lowerRestY: number; lowerRot: number; lowerBoneY: number; lowerSlot: [number, number];
+    handPivotY: number; handRestY: number; handBoneY: number; handSlot: [number, number];
+  };
+}
+
+/** Proportions for each body type. South Park is a big-head paper cut-out style rig. */
+const LIMB_LAYOUT: Record<BodyType, LimbLayout> = {
+  regular: {
+    legs: {
+      upperX: 36, upperY: 4, upperRot: 4, upperPivotY: 0.14, upperBoneY: 96, upperSlot: [74, 130],
+      lowerPivotY: 0.12, lowerRestY: 96, lowerRot: 2, lowerBoneY: 90, lowerSlot: [66, 122],
+      footPivot: [0.38, 0.44], footRestY: 98, footBone: [46, 6], footSlot: [98, 62],
+    },
+    arms: {
+      upperX: 76, upperY: -110, upperRot: 18, upperPivotY: 0.15, upperBoneY: 88, upperSlot: [64, 116],
+      lowerPivotY: 0.12, lowerRestY: 88, lowerRot: 6, lowerBoneY: 84, lowerSlot: [58, 112],
+      handPivotY: 0.22, handRestY: 84, handBoneY: 40, handSlot: [64, 64],
+    },
+  },
+  southPark: {
+    legs: {
+      upperX: 34, upperY: 8, upperRot: 5, upperPivotY: 0.14, upperBoneY: 58, upperSlot: [70, 80],
+      lowerPivotY: 0.12, lowerRestY: 58, lowerRot: 2, lowerBoneY: 56, lowerSlot: [64, 74],
+      footPivot: [0.4, 0.42], footRestY: 54, footBone: [42, 4], footSlot: [92, 50],
+    },
+    arms: {
+      upperX: 64, upperY: -92, upperRot: 26, upperPivotY: 0.15, upperBoneY: 62, upperSlot: [54, 78],
+      lowerPivotY: 0.14, lowerRestY: 62, lowerRot: 6, lowerBoneY: 56, lowerSlot: [48, 70],
+      handPivotY: 0.24, handRestY: 56, handBoneY: 24, handSlot: [52, 52],
+    },
+  },
+  objectShow: {
+    legs: {
+      upperX: 40, upperY: 26, upperRot: 8, upperPivotY: 0.15, upperBoneY: 60, upperSlot: [50, 80],
+      lowerPivotY: 0.13, lowerRestY: 60, lowerRot: 0, lowerBoneY: 54, lowerSlot: [46, 76],
+      footPivot: [0.38, 0.4], footRestY: 56, footBone: [36, 6], footSlot: [78, 52],
+    },
+    arms: {
+      upperX: 92, upperY: -38, upperRot: 42, upperPivotY: 0.17, upperBoneY: 58, upperSlot: [46, 78],
+      lowerPivotY: 0.14, lowerRestY: 58, lowerRot: 14, lowerBoneY: 54, lowerSlot: [42, 74],
+      handPivotY: 0.24, handRestY: 54, handBoneY: 26, handSlot: [54, 54],
+    },
+  },
+};
+
 function addHumanoidLimbs(parts: RigPart[], chains: IKChain[], torsoId: string, bodyType: BodyType, visible: boolean, prefix: string, imageIds?: Record<string, string>) {
   const img = (k: string) => imageIds?.[k] ?? null;
-  const rolesAllowed = bodyType !== 'noArms';
-  const addArms = rolesAllowed;
   const idp = (suffix: string) => `${prefix}_${suffix}`;
+  const L = LIMB_LAYOUT[bodyType] ?? LIMB_LAYOUT.regular;
 
   // Legs (back layer)
   for (const side of ['L', 'R'] as const) {
@@ -161,11 +225,11 @@ function addHumanoidLimbs(parts: RigPart[], chains: IKChain[], torsoId: string, 
       role: `upperLeg${side}`,
       imageId: img(`upperLeg${side}`),
       parentId: torsoId,
-      pivot: [0.5, bodyType === 'objectShow' ? 0.15 : 0.14],
-      rest: { x: s * (bodyType === 'objectShow' ? 40 : 36), y: bodyType === 'objectShow' ? 26 : 4, rotation: s * (bodyType === 'objectShow' ? 8 : 4) },
-      bone: [0, bodyType === 'objectShow' ? 60 : 96],
+      pivot: [0.5, L.legs.upperPivotY],
+      rest: { x: s * L.legs.upperX, y: L.legs.upperY, rotation: s * L.legs.upperRot },
+      bone: [0, L.legs.upperBoneY],
       z: 8,
-      slot: bodyType === 'objectShow' ? [50, 80] : [74, 130],
+      slot: L.legs.upperSlot,
       visible,
     });
     const lower = makePart({
@@ -174,11 +238,11 @@ function addHumanoidLimbs(parts: RigPart[], chains: IKChain[], torsoId: string, 
       role: `lowerLeg${side}`,
       imageId: img(`lowerLeg${side}`),
       parentId: upper.id,
-      pivot: [0.5, bodyType === 'objectShow' ? 0.13 : 0.12],
-      rest: { x: 0, y: bodyType === 'objectShow' ? 60 : 96, rotation: s * (bodyType === 'objectShow' ? 0 : 2) },
-      bone: [0, bodyType === 'objectShow' ? 54 : 90],
+      pivot: [0.5, L.legs.lowerPivotY],
+      rest: { x: 0, y: L.legs.lowerRestY, rotation: s * L.legs.lowerRot },
+      bone: [0, L.legs.lowerBoneY],
       z: 9,
-      slot: bodyType === 'objectShow' ? [46, 76] : [66, 122],
+      slot: L.legs.lowerSlot,
       visible,
     });
     const foot = makePart({
@@ -187,11 +251,11 @@ function addHumanoidLimbs(parts: RigPart[], chains: IKChain[], torsoId: string, 
       role: `foot${side}`,
       imageId: img(`foot${side}`),
       parentId: lower.id,
-      pivot: [0.38, bodyType === 'objectShow' ? 0.4 : 0.44],
-      rest: { x: 0, y: bodyType === 'objectShow' ? 56 : 98 },
-      bone: [bodyType === 'objectShow' ? 36 : 46, 6],
+      pivot: L.legs.footPivot,
+      rest: { x: 0, y: L.legs.footRestY },
+      bone: L.legs.footBone,
       z: 10,
-      slot: bodyType === 'objectShow' ? [78, 52] : [98, 62],
+      slot: L.legs.footSlot,
       visible,
       flipX: side === 'L',
     });
@@ -199,57 +263,55 @@ function addHumanoidLimbs(parts: RigPart[], chains: IKChain[], torsoId: string, 
     chains.push(makeChain(`Leg ${side} IK`, upper, lower, side === 'L' ? 1 : -1));
   }
 
-  if (addArms) {
-    for (const side of ['L', 'R'] as const) {
-      const s = side === 'L' ? -1 : 1;
-      const front = side === 'R';
-      const baseZ = bodyType === 'objectShow' ? (front ? 32 : 12) : front ? 32 : 12;
-      const upper = makePart({
-        id: idp(`upperArm${side}`),
-        name: `Upper Arm ${side}`,
-        role: `upperArm${side}`,
-        imageId: img(`upperArm${side}`),
-        parentId: torsoId,
-        pivot: [0.5, bodyType === 'objectShow' ? 0.17 : 0.15],
-        rest: {
-          x: s * (bodyType === 'objectShow' ? 92 : 76),
-          y: bodyType === 'objectShow' ? -38 : -110,
-          rotation: s * (bodyType === 'objectShow' ? 42 : 18),
-        },
-        bone: [0, bodyType === 'objectShow' ? 58 : 88],
-        z: baseZ,
-        slot: bodyType === 'objectShow' ? [46, 78] : [64, 116],
-        visible,
-      });
-      const lower = makePart({
-        id: idp(`lowerArm${side}`),
-        name: `Lower Arm ${side}`,
-        role: `lowerArm${side}`,
-        imageId: img(`lowerArm${side}`),
-        parentId: upper.id,
-        pivot: [0.5, bodyType === 'objectShow' ? 0.14 : 0.12],
-        rest: { x: 0, y: bodyType === 'objectShow' ? 58 : 88, rotation: s * (bodyType === 'objectShow' ? 14 : 6) },
-        bone: [0, bodyType === 'objectShow' ? 54 : 84],
-        z: baseZ + 1,
-        slot: bodyType === 'objectShow' ? [42, 74] : [58, 112],
-        visible,
-      });
-      const hand = makePart({
-        id: idp(`hand${side}`),
-        name: `Hand ${side}`,
-        role: `hand${side}`,
-        imageId: img(`hand${side}`),
-        parentId: lower.id,
-        pivot: [0.5, bodyType === 'objectShow' ? 0.24 : 0.22],
-        rest: { x: 0, y: bodyType === 'objectShow' ? 54 : 84 },
-        bone: [0, bodyType === 'objectShow' ? 26 : 40],
-        z: baseZ + 2,
-        slot: bodyType === 'objectShow' ? [54, 54] : [64, 64],
-        visible,
-      });
-      parts.push(upper, lower, hand);
-      chains.push(makeChain(`Arm ${side} IK`, upper, lower, side === 'L' ? 1 : -1));
-    }
+  for (const side of ['L', 'R'] as const) {
+    const s = side === 'L' ? -1 : 1;
+    const front = side === 'R';
+    const baseZ = front ? 32 : 12;
+    const upper = makePart({
+      id: idp(`upperArm${side}`),
+      name: `Upper Arm ${side}`,
+      role: `upperArm${side}`,
+      imageId: img(`upperArm${side}`),
+      parentId: torsoId,
+      pivot: [0.5, L.arms.upperPivotY],
+      rest: {
+        x: s * L.arms.upperX,
+        y: L.arms.upperY,
+        rotation: s * L.arms.upperRot,
+      },
+      bone: [0, L.arms.upperBoneY],
+      z: baseZ,
+      slot: L.arms.upperSlot,
+      visible,
+    });
+    const lower = makePart({
+      id: idp(`lowerArm${side}`),
+      name: `Lower Arm ${side}`,
+      role: `lowerArm${side}`,
+      imageId: img(`lowerArm${side}`),
+      parentId: upper.id,
+      pivot: [0.5, L.arms.lowerPivotY],
+      rest: { x: 0, y: L.arms.lowerRestY, rotation: s * L.arms.lowerRot },
+      bone: [0, L.arms.lowerBoneY],
+      z: baseZ + 1,
+      slot: L.arms.lowerSlot,
+      visible,
+    });
+    const hand = makePart({
+      id: idp(`hand${side}`),
+      name: `Hand ${side}`,
+      role: `hand${side}`,
+      imageId: img(`hand${side}`),
+      parentId: lower.id,
+      pivot: [0.5, L.arms.handPivotY],
+      rest: { x: 0, y: L.arms.handRestY },
+      bone: [0, L.arms.handBoneY],
+      z: baseZ + 2,
+      slot: L.arms.handSlot,
+      visible,
+    });
+    parts.push(upper, lower, hand);
+    chains.push(makeChain(`Arm ${side} IK`, upper, lower, side === 'L' ? 1 : -1));
   }
 }
 
@@ -258,30 +320,33 @@ function addHumanoidLimbs(parts: RigPart[], chains: IKChain[], torsoId: string, 
 /* ------------------------------------------------------------------ */
 
 export function createScaffoldRig(bodyType: BodyType, name = 'Default'): Rig {
+  const safeType: BodyType = bodyType === 'southPark' || bodyType === 'objectShow' ? bodyType : 'regular';
   const prefix = uid('rig');
   const torsoId = `${prefix}_torso`;
-  const torsoName = bodyType === 'objectShow' ? 'Body' : 'Torso';
+  const isObject = safeType === 'objectShow';
+  const isCutout = safeType === 'southPark';
   const torso = makePart({
     id: torsoId,
-    name: torsoName,
+    name: isObject ? 'Body' : 'Torso',
     role: 'torso',
     imageId: null,
     parentId: null,
-    pivot: [0.5, bodyType === 'objectShow' ? 0.8 : 0.76],
+    pivot: [0.5, isObject ? 0.8 : isCutout ? 0.74 : 0.76],
     rest: { x: 0, y: 0 },
-    bone: [0, -90],
+    bone: [0, isCutout ? -70 : -90],
     z: 20,
-    slot: bodyType === 'objectShow' ? [220, 200] : [180, 205],
+    slot: isObject ? [220, 200] : isCutout ? [150, 160] : [180, 205],
   });
   const parts: RigPart[] = [torso];
   const chains: IKChain[] = [];
-  const showLimbs = bodyType !== 'objectShow';
-  addHumanoidLimbs(parts, chains, torsoId, bodyType, showLimbs, `${prefix}_limb`);
+  const showLimbs = safeType !== 'objectShow';
+  addHumanoidLimbs(parts, chains, torsoId, safeType, showLimbs, `${prefix}_limb`);
 
   let faceParentId = torsoId;
   let faceOffset = { x: 0, y: -20 };
-  let faceScale = bodyType === 'objectShow' ? 0.72 : 1;
-  if (bodyType !== 'objectShow') {
+  let faceScale = isObject ? 0.72 : 1;
+  let faceSpread = isObject ? 24 : isCutout ? 34 : 30;
+  if (safeType !== 'objectShow') {
     const headId = `${prefix}_head`;
     parts.push(
       makePart({
@@ -290,22 +355,22 @@ export function createScaffoldRig(bodyType: BodyType, name = 'Default'): Rig {
         role: 'head',
         imageId: null,
         parentId: torsoId,
-        pivot: [0.5, 0.86],
-        rest: { x: 0, y: -128 },
-        bone: [0, -100],
+        pivot: [0.5, isCutout ? 0.88 : 0.86],
+        rest: { x: 0, y: isCutout ? -150 : -128 },
+        bone: [0, isCutout ? -110 : -100],
         z: 40,
-        slot: [200, 195],
+        slot: isCutout ? [240, 220] : [200, 195],
       }),
     );
     faceParentId = headId;
-    faceOffset = { x: 0, y: -44 };
+    faceOffset = { x: 0, y: isCutout ? -56 : -44 };
     faceScale = 1;
   }
   return {
     id: prefix,
     name,
     parts,
-    face: faceConfig(faceParentId, faceOffset.x, faceOffset.y, faceScale, emptyVariants(prefix)),
+    face: faceConfig(faceParentId, faceOffset.x, faceOffset.y, faceScale, faceSpread, emptyVariants(prefix)),
     ikChains: chains,
   };
 }
@@ -336,7 +401,7 @@ export function createBlankProject(name: string, bodyType: BodyType, aspect: Asp
   const project: Project = {
     format: 'quickwright-project',
     version: 1,
-    app: 'Quickwright 1.1.0',
+    app: 'Quickwright 1.2.0',
     id: uid('proj'),
     name: name.trim() || 'Untitled Project',
     createdAt: now,
@@ -382,31 +447,47 @@ export function convertRigBodyType(oldRig: Rig, bodyType: BodyType): Rig {
   for (const p of oldRig.parts) {
     if (p.role !== 'extra') oldByRole.set(p.role, p);
   }
+  const oldRoleById = new Map(oldRig.parts.map((p) => [p.id, p.role]));
   const idMap = new Map<string, string>();
   for (const np of scaffold.parts) {
     const op = oldByRole.get(np.role);
     idMap.set(np.id, op ? op.id : np.id);
   }
+  const newPartByRole = new Map<PartRole, RigPart>();
+  for (const np of scaffold.parts) newPartByRole.set(np.role, np);
+  const torsoId = newPartByRole.get('torso') ? idMap.get(newPartByRole.get('torso')!.id) ?? null : null;
+  // Map an old parent id to the new parent id with the same role (or the torso when the role is gone).
+  const mapParent = (oldParentId: string | null): string | null => {
+    if (!oldParentId) return null;
+    const role = oldRoleById.get(oldParentId);
+    if (!role) return torsoId;
+    const np = newPartByRole.get(role);
+    if (!np) return torsoId;
+    return idMap.get(np.id) ?? np.id;
+  };
+
+  // Existing parts keep their artwork, geometry, pivots, names and draw order.
   const parts: RigPart[] = scaffold.parts.map((np) => {
     const op = oldByRole.get(np.role);
+    if (!op) {
+      return {
+        ...np,
+        ...(np.parentId ? { parentId: idMap.get(np.parentId) ?? mapParent(np.parentId) } : { parentId: null }),
+      };
+    }
     return {
-      ...np,
-      id: idMap.get(np.id) ?? np.id,
-      parentId: np.parentId ? idMap.get(np.parentId) ?? null : null,
-      imageId: op?.imageId ?? null,
-      tint: op?.tint ?? '',
-      flipX: op?.flipX ?? np.flipX,
-      rotationLimit: op?.rotationLimit ?? null,
+      ...structuredClone(op),
+      id: op.id,
+      parentId: mapParent(op.parentId),
+      // Object Show starts with hidden limbs; every other body type shows the scaffold's parts.
+      visible: isLimbRole(np.role) ? np.visible : op.visible,
     };
   });
 
   // Keep custom extra parts (hats, props, ...) attached to the part they were on, or the torso.
-  const torsoId = parts.find((p) => p.role === 'torso')?.id ?? null;
   for (const op of oldRig.parts) {
     if (op.role !== 'extra') continue;
-    const parentRole = oldRig.parts.find((x) => x.id === op.parentId)?.role;
-    const mappedParent = parentRole ? parts.find((x) => x.role === parentRole)?.id : torsoId;
-    parts.push({ ...structuredClone(op), parentId: mappedParent ?? torsoId, extra: true });
+    parts.push({ ...structuredClone(op), parentId: mapParent(op.parentId) ?? torsoId, extra: true });
   }
 
   const chains: IKChain[] = scaffold.ikChains.map((chain) => {
@@ -425,6 +506,9 @@ export function convertRigBodyType(oldRig: Rig, bodyType: BodyType): Rig {
   });
 
   const faceParentId = scaffold.face.parentPartId ? idMap.get(scaffold.face.parentPartId) ?? null : null;
+  const oldFaceHostRole = oldRig.face.parentPartId ? oldRoleById.get(oldRig.face.parentPartId) : undefined;
+  const newFaceHostRole = faceParentId ? parts.find((p) => p.id === faceParentId)?.role : undefined;
+  const sameHost = Boolean(oldFaceHostRole && oldFaceHostRole === newFaceHostRole);
   return {
     id: oldRig.id,
     name: oldRig.name,
@@ -432,6 +516,11 @@ export function convertRigBodyType(oldRig: Rig, bodyType: BodyType): Rig {
     face: {
       ...scaffold.face,
       parentPartId: faceParentId,
+      offset: sameHost ? { ...oldRig.face.offset } : scaffold.face.offset,
+      scale: sameHost ? oldRig.face.scale : scaffold.face.scale,
+      slotOffsets: oldRig.face.slotOffsets
+        ? structuredClone(oldRig.face.slotOffsets)
+        : scaffold.face.slotOffsets,
       variants: structuredClone(oldRig.face.variants),
     },
     ikChains: chains,

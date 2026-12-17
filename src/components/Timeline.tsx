@@ -153,7 +153,7 @@ type Row =
   | { key: string; kind: 'camera'; track?: CameraTrack }
   | { key: string; kind: 'group'; characterId: string }
   | { key: string; kind: 'body'; characterId: string; track?: BodyTrack }
-  | { key: string; kind: 'face'; characterId: string; slot: FaceSlot; track: FaceTrack }
+  | { key: string; kind: 'face'; characterId: string; slot: FaceSlot; track?: FaceTrack }
   | { key: string; kind: 'ik'; characterId: string; chainId: string; chainName: string; track: IKTrack }
   | { key: string; kind: 'part'; characterId: string; partId: string; partName: string; role: PartRole; track: PartTrack }
   | { key: string; kind: 'audioGroup' }
@@ -600,7 +600,8 @@ export function Timeline() {
         const tr = project.tracks.find(
           (t): t is FaceTrack => t.kind === 'face' && t.characterId === character.id && t.slot === slot,
         );
-        if (tr) out.push({ key: `face:${character.id}:${slot}`, kind: 'face', characterId: character.id, slot, track: tr });
+        const hasArt = character.bodies.some((b) => (b.face.variants[slot] ?? []).some((v) => v.imageId));
+        if (tr || hasArt) out.push({ key: `face:${character.id}:${slot}`, kind: 'face', characterId: character.id, slot, track: tr });
       }
       const ikTracks = project.tracks.filter(
         (t): t is IKTrack => t.kind === 'ik' && t.characterId === character.id,
@@ -762,9 +763,12 @@ export function Timeline() {
 
   const handleFaceKey = (char: Character, slot: FaceSlot) => {
     if (project.activeCharacterId !== char.id) setActiveCharacter(char.id);
-    const variant = char.faceState[slot] || char.bodies.find((b) => b.id === char.activeBodyId)?.face.variants[slot][0]?.id || '';
+    const rig = char.bodies.find((b) => b.id === char.activeBodyId) ?? char.bodies[0];
+    const variants = rig?.face.variants[slot] ?? [];
+    const active = variants.find((v) => v.id === char.faceState[slot]);
+    const variant = active?.imageId ? active.id : variants.find((v) => v.imageId)?.id ?? active?.id ?? '';
     if (!variant) {
-      showToast('Add a face shape first in the Rig tab.', 'info');
+      showToast('Add a face shape first in the Character settings.', 'info');
       return;
     }
     setFaceKey(slot, variant);
@@ -1198,11 +1202,11 @@ export function Timeline() {
                         );
                       })
                     : null}
-                  {row.kind === 'face' && ch
+                  {row.kind === 'face' && ch && row.track
                     ? row.track.keys.map((k) => (
                         <KeyMarker
                           key={k.id}
-                          trackId={row.track.id}
+                          trackId={row.track!.id}
                           trackKind="face"
                           keyframe={k as Keyframe<unknown>}
                           color={KIND_COLORS.face}

@@ -31,15 +31,37 @@ describe('blank scaffolds', () => {
   it('creates body-type specific rigs', () => {
     const reg = createBlankProject('Reg', 'regular', '16:9');
     expect(reg.characters[0].bodies[0].parts.filter((p) => p.imageId === null).length).toBe(14);
-    const noArms = createBlankProject('NoArms', 'noArms', '9:16');
-    expect(noArms.settings.width).toBe(720);
-    expect(noArms.settings.height).toBe(1280);
-    expect(noArms.characters[0].bodies[0].parts.some((p) => p.role.includes('Arm'))).toBe(false);
+    const sp = createBlankProject('SouthPark', 'southPark', '9:16');
+    expect(sp.settings.width).toBe(720);
+    expect(sp.settings.height).toBe(1280);
+    const spRig = sp.characters[0].bodies[0];
+    const regHead = reg.characters[0].bodies[0].parts.find((p) => p.role === 'head')!;
+    const spHead = spRig.parts.find((p) => p.role === 'head')!;
+    // South Park is a big-head cutout rig with visible arms and legs.
+    expect(spHead.slotSize.w).toBeGreaterThan(regHead.slotSize.w);
+    expect(spRig.parts.some((p) => p.role === 'upperArmR')).toBe(true);
+    expect(spRig.parts.every((p) => p.visible)).toBe(true);
+    expect(spRig.parts.filter((p) => p.imageId === null).length).toBe(14);
     const obj = createBlankProject('Obj', 'objectShow', '1:1');
     expect(obj.characters[0].bodies[0].parts.some((p) => p.role === 'head')).toBe(false);
     // Optional limbs exist but start hidden on a blank object-show character.
     const hiddenLimbs = obj.characters[0].bodies[0].parts.filter((p) => p.visible === false);
     expect(hiddenLimbs.length).toBe(12);
+  });
+
+  it('opens legacy No Arms projects as South Park with arms added', () => {
+    const p = createBlankProject('Legacy', 'southPark', '16:9');
+    const raw = JSON.parse(serializeProject(p));
+    const rig = raw.characters[0].bodies[0];
+    rig.parts = rig.parts.filter((x: any) => !String(x.role).includes('Arm'));
+    rig.ikChains = rig.ikChains.filter((c: any) => !String(c.name).startsWith('Arm'));
+    raw.characters[0].bodyType = 'noArms';
+    const loaded = parseProjectText(JSON.stringify(raw));
+    expect(loaded.characters[0].bodyType).toBe('southPark');
+    const loadedRig = loaded.characters[0].bodies[0];
+    expect(loadedRig.id).toBe(rig.id);
+    expect(loadedRig.parts.some((x) => x.role === 'upperArmR' && x.visible)).toBe(true);
+    expect(loadedRig.ikChains.some((c) => c.name === 'Arm R IK')).toBe(true);
   });
 
   it('round-trips through save and load', () => {
@@ -172,35 +194,73 @@ describe('artwork sizing and body types', () => {
     expect(ev.height).toBeLessThanOrEqual(slot.h + 1e-6);
   });
 
-  it('converts a rig to another body type and keeps artwork', () => {
+  it('converts a rig to another body type and keeps artwork and geometry', () => {
     const p = createBlankProject('Convert', 'regular', '16:9');
     const rig = p.characters[0].bodies[0];
     const torso = rig.parts.find((x) => x.role === 'torso')!;
     const head = rig.parts.find((x) => x.role === 'head')!;
+    const arm = rig.parts.find((x) => x.role === 'upperArmR')!;
     torso.imageId = 'torso_img';
     head.imageId = 'head_img';
+    arm.rest.x = 123;
+    arm.slotSize = { w: 90, h: 90 };
     rig.face.variants.eyes[0].imageId = 'eyes_img';
+    rig.face.offset = { x: 4, y: -40 };
     rig.parts.push({ ...basePart({ id: 'hat', name: 'Hat', role: 'extra', parentId: head.id }), extra: true, imageId: 'hat_img' });
 
-    const noArms = convertRigBodyType(rig, 'noArms');
-    expect(noArms.id).toBe(rig.id);
-    expect(noArms.parts.some((x) => x.role.includes('Arm'))).toBe(false);
-    const keptTorso = noArms.parts.find((x) => x.role === 'torso')!;
+    const south = convertRigBodyType(rig, 'southPark');
+    expect(south.id).toBe(rig.id);
+    const keptTorso = south.parts.find((x) => x.role === 'torso')!;
     expect(keptTorso.id).toBe(torso.id);
     expect(keptTorso.imageId).toBe('torso_img');
-    const hat = noArms.parts.find((x) => x.extra)!;
-    expect(hat.parentId).toBe(noArms.parts.find((x) => x.role === 'head')!.id);
+    expect(keptTorso.rest).toEqual(torso.rest);
+    expect(keptTorso.pivot).toEqual(torso.pivot);
+    // Custom part geometry survives a body type change.
+    const keptArm = south.parts.find((x) => x.role === 'upperArmR')!;
+    expect(keptArm.rest.x).toBe(123);
+    expect(keptArm.slotSize).toEqual({ w: 90, h: 90 });
+    const hat = south.parts.find((x) => x.extra)!;
+    expect(hat.parentId).toBe(south.parts.find((x) => x.role === 'head')!.id);
     expect(hat.imageId).toBe('hat_img');
-    expect(noArms.face.variants.eyes[0].imageId).toBe('eyes_img');
+    expect(south.face.variants.eyes[0].imageId).toBe('eyes_img');
+    expect(south.face.offset).toEqual({ x: 4, y: -40 });
+    expect(south.face.parentPartId).toBe(south.parts.find((x) => x.role === 'head')!.id);
 
     const objectShow = convertRigBodyType(rig, 'objectShow');
     expect(objectShow.parts.some((x) => x.role === 'head')).toBe(false);
     expect(objectShow.face.parentPartId).toBe(objectShow.parts.find((x) => x.role === 'torso')!.id);
     expect(objectShow.parts.filter((x) => !x.visible).length).toBe(12);
-    expect(objectShow.parts.find((x) => x.role === 'torso')!.imageId).toBe('torso_img');
+    const osTorso = objectShow.parts.find((x) => x.role === 'torso')!;
+    expect(osTorso.imageId).toBe('torso_img');
+    expect(osTorso.slotSize).toEqual(torso.slotSize);
+    expect(objectShow.parts.find((x) => x.extra)!.parentId).toBe(osTorso.id);
 
-    const backToRegular = convertRigBodyType(noArms, 'regular');
-    expect(backToRegular.parts.some((x) => x.role === 'upperArmR')).toBe(true);
+    const backToRegular = convertRigBodyType(objectShow, 'regular');
+    expect(backToRegular.parts.some((x) => x.role === 'head')).toBe(true);
+    expect(backToRegular.parts.find((x) => x.role === 'head')!.imageId).toBeNull();
     expect(backToRegular.parts.some((x) => x.role.includes('Arm') && x.imageId !== null)).toBe(false);
+  });
+
+  it('stacks brows, eyes and mouth at separate face positions', () => {
+    const p = createBlankProject('Face', 'regular', '16:9');
+    const rig = p.characters[0].bodies[0];
+    for (const id of ['brows_img', 'eyes_img', 'mouth_img']) {
+      p.images[id] = { id, name: id, mime: 'image/png', dataUrl: 'data:image/png;base64,', width: 80, height: 40, bytes: 1, createdAt: 'now' };
+    }
+    rig.face.variants.brows = [{ id: 'b1', name: 'B', imageId: 'brows_img' }];
+    rig.face.variants.eyes = [{ id: 'e1', name: 'E', imageId: 'eyes_img' }];
+    rig.face.variants.mouth = [{ id: 'm1', name: 'M', imageId: 'mouth_img' }];
+    p.characters[0].faceState = { brows: 'b1', eyes: 'e1', mouth: 'm1' };
+    const faces = evaluateScene(p, 0).characters[0].faces;
+    expect(faces.length).toBe(3);
+    const center = (slot: string) => {
+      const f = faces.find((x) => x.slot === slot)!;
+      return matApply(f.matrix, f.width / 2, f.height / 2);
+    };
+    expect(center('brows').y).toBeLessThan(center('eyes').y);
+    expect(center('mouth').y).toBeGreaterThan(center('eyes').y);
+    expect(Math.abs(center('eyes').x - center('mouth').x)).toBeLessThan(0.01);
+    // Mouth images never grow wider than the head slot.
+    expect(faces.find((x) => x.slot === 'mouth')!.width).toBeLessThanOrEqual(rig.parts.find((x) => x.role === 'head')!.slotSize.w);
   });
 });

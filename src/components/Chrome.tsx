@@ -6,7 +6,7 @@ import { openProjectWithFeedback, saveProjectWithFeedback } from '../lib/project
 
 export const CREATOR_CREDIT = 'Created by Milo (WGSGSBit)';
 export const CREATOR_GITHUB = 'wgsgmilo-bit';
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 export const REPO_URL = `https://github.com/${CREATOR_GITHUB}/quickwright`;
 
 const TABS: { id: TabId; label: string; icon: IconName; soon?: boolean }[] = [

@@ -6,7 +6,7 @@
  * opens the same way on Windows, Linux and Android.
  */
 
-export type BodyType = 'regular' | 'noArms' | 'objectShow';
+export type BodyType = 'regular' | 'southPark' | 'objectShow';
 
 export type PartRole =
   | 'torso'
@@ -105,6 +105,24 @@ export interface RigFace {
   offset: Vec2;
   scale: number;
   variants: Record<FaceSlot, FaceVariant[]>;
+  /** Extra offset per face slot, so brows, eyes and mouth sit on separate rows. */
+  slotOffsets?: Record<FaceSlot, Vec2>;
+}
+
+/** Default per-slot offsets below/above the face anchor (brows on top, mouth at the bottom). */
+export const DEFAULT_FACE_SLOT_OFFSETS: Record<FaceSlot, Vec2> = {
+  brows: { x: 0, y: -30 },
+  eyes: { x: 0, y: 0 },
+  mouth: { x: 0, y: 30 },
+};
+
+export function faceSlotOffset(face: Pick<RigFace, 'slotOffsets'>, slot: FaceSlot): Vec2 {
+  const own = face.slotOffsets?.[slot];
+  const fallback = DEFAULT_FACE_SLOT_OFFSETS[slot];
+  return {
+    x: Number.isFinite(own?.x) ? (own!.x as number) : fallback.x,
+    y: Number.isFinite(own?.y) ? (own!.y as number) : fallback.y,
+  };
 }
 
 export interface IKChain {
@@ -362,10 +380,10 @@ export const BODY_TYPE_INFO: Record<BodyType, { name: string; tagline: string; d
     tagline: 'Full body rig',
     description: 'Head, face, torso, two arms, two legs, and any extra parts you add.',
   },
-  noArms: {
-    name: 'No Arms',
-    tagline: 'Legs and torso',
-    description: 'Head, face, torso and two legs. All arm parts are left out.',
+  southPark: {
+    name: 'South Park',
+    tagline: 'Cutout style',
+    description: 'Big head, short flat body, simple arms and legs. A paper cut-out style rig.',
   },
   objectShow: {
     name: 'Object Show',
@@ -376,7 +394,7 @@ export const BODY_TYPE_INFO: Record<BodyType, { name: string; tagline: string; d
 
 /** Body types whose rigs include arm parts. */
 export function hasArms(bodyType: BodyType): boolean {
-  return bodyType === 'regular';
+  return bodyType === 'regular' || bodyType === 'southPark';
 }
 
 const LIMB_ROLES: PartRole[] = [

@@ -8,30 +8,28 @@ Created by **Milo (WGSGSBit)** · [@wgsgmilo-bit](https://github.com/wgsgmilo-bi
 
 ![Quickwright studio](docs/shots/desktop-studio.png)
 
-![Quickwright animation demo](docs/shots/anim-demo.gif)
-
 ## Download
 
 Get the latest version from the [Releases page](https://github.com/wgsgmilo-bit/quickwright/releases/latest).
 
 | Platform | Downloads |
 | --- | --- |
-| **Windows** | [Installer (.exe)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright_1.1.0_x64-setup.exe) · [MSI (.msi)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright_1.1.0_x64_en-US.msi) |
-| **Linux** | [AppImage](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright_1.1.0_amd64.AppImage) · [Debian (.deb)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright_1.1.0_amd64.deb) |
-| **Android** | [APK — arm64](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright-1.1.0-arm64-v8a.apk) (most phones) · [APK — armv7](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.1.0/Quickwright-1.1.0-armeabi-v7a.apk) (older 32-bit phones) |
+| **Windows** | [Installer (.exe)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.2.0/Quickwright_1.2.0_x64-setup.exe) · [MSI (.msi)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.2.0/Quickwright_1.2.0_x64_en-US.msi) |
+| **Linux** | [AppImage](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.2.0/Quickwright_1.2.0_amd64.AppImage) · [Debian (.deb)](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.2.0/Quickwright_1.2.0_amd64.deb) |
+| **Android** | [APK — arm64](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.2.0/Quickwright-1.2.0-arm64-v8a.apk) (most phones) · [APK — armv7](https://github.com/wgsgmilo-bit/quickwright/releases/download/v1.2.0/Quickwright-1.2.0-armeabi-v7a.apk) (older 32-bit phones) |
 
-On Windows and Linux, download the file for your system and open it. On Android, allow installation from this source when your device asks. Quickwright needs Android 7.0 or newer. Use the arm64 APK unless your phone is an older 32-bit model. Installing 1.1.0 over 1.0.0 keeps your saved projects on the device.
+On Windows and Linux, download the file for your system and open it. On Android, allow installation from this source when your device asks. Quickwright needs Android 7.0 or newer. Use the arm64 APK unless your phone is an older 32-bit model. Installing 1.2.0 over 1.1.0 keeps your saved projects on the device.
 
 Want to build from source? See [Quick start](#quick-start-web), [Desktop builds](#desktop-builds-windows--linux) and [Android build](#android-build).
 
-## What's new in 1.1.0
+## What's new in 1.2.0
 
-- **Pictures fit their part.** Imported artwork no longer shows up huge. Use the **Artwork size** slider in Edit → Artwork to make a picture bigger or smaller, and **Fit** to reset it.
-- **Import a picture for every part.** Each layer row has an import button. In Assets, files named like a part (`head.png`, `upper arm r.png`) fill that empty part automatically.
-- **Draw arms and legs by hand.** Arm and leg parts have a **Draw limb** pad in Edit → Artwork, with brush size, colours, undo and clear. The full Draw tab and 2.5D are still roadmap previews.
-- **Change the body type of a rig.** Switch a character between Regular, No Arms and Object Show in the Character panel. Matching parts keep their artwork, keyframes and extra parts.
-- **Progress is saved.** Autosave writes sooner and saves immediately when the app goes to the background, so work survives app restarts on Android and desktop.
-- **No demo or tutorial.** New projects start blank. The pre-built demo studio and the guided tour are removed.
+- **South Park body type.** The No Arms body type is gone. The South Park body type makes a big-head cut-out rig with simple arms and legs. Old projects that used No Arms open as South Park.
+- **Body type changes keep your rig.** Switching body type no longer resets pivots, part positions, artwork sizes or face placement. Existing parts stay where they are. New parts are added only for roles that are missing.
+- **Face shapes show up right away.** Adding an eyes, brows or mouth image makes it the active shape on stage. In Animate, it also adds a face key at the playhead. Brows, eyes and mouth now sit on separate rows instead of on top of each other.
+- **Place the face.** Drag the pink face handle in the Rig tab to move the face as a group. Character settings has X/Y positions for each shape, plus face scale.
+- **Move the whole rig.** Tap **Move rig** in the stage toolbar, then drag the stage to move the whole character. Character settings also has Origin X/Y and Scale. The Character settings button in the Part panel opens it from any selected part.
+- **No tutorial or demo assets.** Removed the leftover tutorial image and the demo animation GIF. New projects start blank.
 
 ## Why Quickwright?
 
@@ -39,7 +37,7 @@ Most 2D animation tools are either frame-by-frame only or locked behind a subscr
 
 - **Free and open source** — MIT, no accounts, no uploads, no telemetry.
 - **Rig-first workflow** — pivots, parenting, rotation limits, two-bone IK and a rig library.
-- **Three body types** — Regular, No Arms and Object Show, plus custom extra parts.
+- **Three body types** — Regular, South Park and Object Show, plus custom extra parts.
 - **Real audio workflow** — import, record, mix, detect beats and snap keys to the grid.
 - **One project file** — `.qwr` bundles artwork, audio, rigs, keys and backgrounds.
 - **Exports that work offline** — PNG sequence, GIF, WebM and MP4 with audio.
@@ -48,12 +46,12 @@ Most 2D animation tools are either frame-by-frame only or locked behind a subscr
 
 ### Characters and rigging
 
-- **Regular**, **No Arms** and **Object Show** body types, each with a ready-made rig scaffold.
-- **Change body type** at any time from the Character panel; matching parts keep their artwork and keyframes.
+- **Regular**, **South Park** and **Object Show** body types, each with a ready-made rig scaffold.
+- **Change body type** at any time from Character settings; existing parts keep their artwork, position, pivots and keyframes.
 - **Import a picture for every part** from the layer row, the Assets panel or Edit → Artwork. Pictures fit the part slot automatically, with an **Artwork size** slider and **Fit** reset.
 - **Draw arm and leg pictures by hand** with the brush pad in Edit → Artwork.
 - Custom **extra parts** (tails, hats, props, ears…) parented anywhere in the hierarchy.
-- **Face sets** for eyes, brows and mouths, keyed as discrete steps.
+- **Face sets** for eyes, brows and mouths, keyed as discrete steps. Each slot has its own position, and a draggable pink face handle moves the whole face in the Rig tab.
 - **Multiple named bodies per character**, with body-swap keys on the timeline.
 - **Rig library** to save a body and reuse it in another project.
 - **Pivots and bone tips** edited directly on the stage.
@@ -169,15 +167,15 @@ The APK is written under `src-tauri/gen/android/app/build/outputs/apk/`. The `sc
 ## Releases and CI
 
 - `.github/workflows/ci.yml` runs the TypeScript build, engine tests and a `cargo check` of the Tauri crate on every push and pull request.
-- `.github/workflows/release.yml` runs on tags like `v1.1.0` and builds:
+- `.github/workflows/release.yml` runs on tags like `v1.2.0` and builds:
   - Windows `.exe` + `.msi`
   - Linux `.AppImage` + `.deb`
   - Android `.apk` (signed release builds for arm64-v8a and armeabi-v7a)
 - All files are attached to the GitHub Release for that tag.
 
 ```bash
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 ## Project file (`.qwr`)

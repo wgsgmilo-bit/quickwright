@@ -12,6 +12,7 @@ import {
   DEFAULT_PART_POSE,
   FACE_SLOTS,
   PART_ROLE_LABELS,
+  faceSlotOffset,
   isLimbRole,
   type AnyTrack,
   type BezierTuple,
@@ -593,6 +594,17 @@ export function PartInspector() {
         </div>
       </div>
 
+      <div className="inline-actions">
+        <button
+          type="button"
+          className="btn btn--ghost btn--xs"
+          title="Open character settings: body type, placement, face shapes and face position"
+          onClick={() => useStore.getState().selectPart(null)}
+        >
+          <Icon name="user" size={12} /> Character settings
+        </button>
+      </div>
+
       {!shownRigAtTime && (
         <p className="callout callout--warn">
           <Icon name="layers" size={14} /> A body-swap key shows another body at this time. Switch the body in the stage bar to edit this rig.
@@ -1048,7 +1060,7 @@ export function ChainInspector() {
 /* Character inspector + face manager                                  */
 /* ------------------------------------------------------------------ */
 
-const BODY_ICONS: Record<BodyType, IconName> = { regular: 'rig', noArms: 'skeleton', objectShow: 'cube' };
+const BODY_ICONS: Record<BodyType, IconName> = { regular: 'rig', southPark: 'scissors', objectShow: 'cube' };
 
 function VariantRow({
   slot,
@@ -1159,8 +1171,11 @@ export function CharacterInspector() {
       if (!files[0]) return;
       const asset = await createImageAssetFromFile(files[0]);
       const baseName = files[0].name.replace(/\.[^.]+$/, '') || `Shape ${currentRig.face.variants[slot].length + 1}`;
-      useStore.getState().addFaceVariant(slot, baseName, asset);
-      useStore.getState().showToast(`${baseName} added to ${slot}`, 'success');
+      useStore.getState().addFaceVariant(slot, baseName, asset, keyingFace);
+      useStore.getState().showToast(
+        keyingFace ? `${baseName} added to ${slot} and keyed at the playhead` : `${baseName} added to ${slot}`,
+        'success',
+      );
     } catch (err) {
       useStore.getState().showToast(err instanceof Error ? err.message : 'Could not import that image', 'error');
     } finally {
@@ -1171,11 +1186,11 @@ export function CharacterInspector() {
   const changeBodyType = (bt: BodyType) => {
     if (bt === char.bodyType) return;
     const msg =
-      bt === 'noArms'
-        ? 'Change to No Arms? Arm parts on this body are removed. Artwork and keyframes on the other parts stay.'
+      bt === 'southPark'
+        ? 'Change to South Park? A big-head cutout scaffold is used. Parts that exist now keep their artwork, geometry and keyframes.'
         : bt === 'objectShow'
-          ? 'Change to Object Show? The head is replaced by the body as the face host, and limbs start hidden. Artwork stays on matching parts.'
-          : 'Change to Regular? Head and arm parts are added where they are missing. Artwork and keyframes on existing parts stay.';
+          ? 'Change to Object Show? The head is replaced by the body as the face host, and limbs start hidden. Existing parts keep their artwork, geometry and keyframes.'
+          : 'Change to Regular? Missing head and arm parts are added. Existing parts keep their artwork, geometry and keyframes.';
     if (window.confirm(msg)) useStore.getState().changeBodyType(bt);
   };
 
@@ -1215,7 +1230,7 @@ export function CharacterInspector() {
 
       <PropSection title="Body type" icon="rig" hint="Change the body structure of this character. Matching parts keep their artwork and keyframes.">
         <div className="seg seg--full" role="group" aria-label="Body type">
-          {(['regular', 'noArms', 'objectShow'] as BodyType[]).map((bt) => (
+          {(['regular', 'southPark', 'objectShow'] as BodyType[]).map((bt) => (
             <button
               key={bt}
               type="button"
@@ -1263,8 +1278,8 @@ export function CharacterInspector() {
         icon="sparkles"
         hint={
           keyingFace
-            ? 'Animate: tap a shape to key it for this body at the playhead (discrete step key).'
-            : 'Rig: tap a shape to set the default expression for this body. Add your own images for eyes, brows and mouths.'
+            ? 'Animate: add a shape or tap one to key it at the playhead. New shapes show on stage right away.'
+            : 'Rig: tap a shape to set the default expression. Add images for eyes, brows and mouths. Drag the pink face handle on stage to move the face.'
         }
       >
         {FACE_SLOTS.map((slot) => {
@@ -1331,6 +1346,33 @@ export function CharacterInspector() {
           <Field label="Face scale">
             <RangeField value={currentRig.face.scale} min={0.2} max={3} step={0.01} label="Face scale" format={(v) => `${v.toFixed(2)}×`} onChange={(v) => useStore.getState().updateRigFace({ scale: Math.round(v * 100) / 100 })} />
           </Field>
+          <div className="face-offsets">
+            <span className="field__label">Shape positions (X / Y)</span>
+            {FACE_SLOTS.map((slot) => {
+              const off = faceSlotOffset(currentRig.face, slot);
+              return (
+                <div className="face-offset-row" key={slot}>
+                  <span className="face-offset-row__label">{slot === 'brows' ? 'Brows' : slot === 'eyes' ? 'Eyes' : 'Mouth'}</span>
+                  <NumInput
+                    value={off.x}
+                    step={2}
+                    precision={1}
+                    suffix="px"
+                    ariaLabel={`${slot} offset X`}
+                    onCommit={(v) => useStore.getState().updateRigFace({ slotOffsets: { [slot]: { x: v } } })}
+                  />
+                  <NumInput
+                    value={off.y}
+                    step={2}
+                    precision={1}
+                    suffix="px"
+                    ariaLabel={`${slot} offset Y`}
+                    onCommit={(v) => useStore.getState().updateRigFace({ slotOffsets: { [slot]: { y: v } } })}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
       </PropSection>
 

@@ -99,11 +99,11 @@ function Modal({
 
 const BODY_FEATURES: Record<BodyType, string[]> = {
   regular: ['Head + face', 'Torso', 'Both arms', 'Both legs', 'Custom extras'],
-  noArms: ['Head + face', 'Torso', 'Both legs', 'Custom extras'],
+  southPark: ['Big head + face', 'Short flat torso', 'Simple arms', 'Short legs', 'Custom extras'],
   objectShow: ['No head', 'Face inside body', 'Toggleable limbs', 'Custom extras'],
 };
 
-const BODY_TYPE_ICONS: Record<BodyType, IconName> = { regular: 'rig', noArms: 'skeleton', objectShow: 'cube' };
+const BODY_TYPE_ICONS: Record<BodyType, IconName> = { regular: 'rig', southPark: 'scissors', objectShow: 'cube' };
 
 function BodyTypeCards({ value, onChange }: { value: BodyType; onChange: (v: BodyType) => void }) {
   return (

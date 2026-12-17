@@ -7,8 +7,10 @@
  */
 import {
   DEFAULT_CAMERA,
+  DEFAULT_FACE_SLOT_OFFSETS,
   DEFAULT_PART_POSE,
   FACE_SLOTS,
+  faceSlotOffset,
   type AnyTrack,
   type BodyTrack,
   type CameraPose,
@@ -575,6 +577,12 @@ function evaluateCharacter(
     const hostEval = parts.find((p) => p.partId === host.id);
     const faceScale = activeRig.face.scale || 1;
     const slotOrder: Record<FaceSlot, number> = { brows: 0.1, eyes: 0.25, mouth: 0.45 };
+    // Each face slot has its own max size, so brows, eyes and mouth keep natural proportions.
+    const slotFit: Record<FaceSlot, { w: number; h: number }> = {
+      brows: { w: 0.55, h: 0.2 },
+      eyes: { w: 0.6, h: 0.34 },
+      mouth: { w: 0.42, h: 0.26 },
+    };
     for (const slot of FACE_SLOTS) {
       const variants = activeRig.face.variants[slot] ?? [];
       const variantId = faceState[slot];
@@ -583,10 +591,12 @@ function evaluateCharacter(
       const image = project.images[variant.imageId];
       if (!image) continue;
       // Shrink oversized face pictures to fit the host part; normal sizes stay as they are.
-      const faceFit = Math.min(1, (host.slotSize.w * 0.9) / image.width, (host.slotSize.h * 0.9) / image.height);
+      const fitCfg = slotFit[slot] ?? { w: 0.6, h: 0.3 };
+      const faceFit = Math.min(1, (host.slotSize.w * fitCfg.w) / image.width, (host.slotSize.h * fitCfg.h) / image.height);
       const scale = faceScale * faceFit;
+      const slotOff = activeRig.face.slotOffsets ? faceSlotOffset(activeRig.face, slot) : DEFAULT_FACE_SLOT_OFFSETS[slot];
       const local = matMul(
-        matTranslate(activeRig.face.offset.x, activeRig.face.offset.y),
+        matTranslate(activeRig.face.offset.x + slotOff.x, activeRig.face.offset.y + slotOff.y),
         matScale(scale, scale),
       );
       const faceW = image.width * faceFit;
