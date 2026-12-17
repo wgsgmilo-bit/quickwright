@@ -1,0 +1,31 @@
+name: Sync 1.2.0 source
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-120.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply 1.2.0 update
+        run: |
+          set -euo pipefail
+          for f in .sync/chunk_*.b64; do printf '%s' "$(cat "$f")"; done | base64 -d > /tmp/update.patch.xz
+          xz -d /tmp/update.patch.xz
+          git apply --whitespace=nowarn /tmp/update.patch
+          git rm -f docs/shots/anim-demo.gif docs/shots/tutorial.png
+          rm -rf .sync .github/workflows/sync-120.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Quickwright 1.2.0: South Park body type, face fixes, Move rig tool"
+          git push origin HEAD:main
